@@ -32,3 +32,6 @@ Rules are written in original words. "Measured" means a head-to-head result on t
 | Refactor: delete branches and layers rather than rearrange | thermo-nuclear-code-quality-review, mattpocock improve-codebase-architecture | Measured: both 1.00 refactor score |
 
 Excluded after measurement: pstack no-comments (0.81 refactor, regressed behavior), ponytail-audit (0.00 review both languages), ponytail-debt (0.00 review js), ponytail-gain and self-improve hooks (no code output), pstack interrogate and show-me-your-work (1.00 py but 0.00 js: spent all turns questioning, never wrote findings).
+
+## 0.3.1 (hybrid)
+0.3.0 did not beat 0.2.0 on the tests/feature cells (2 reps, NIM-pi: tests py 0.90, js 0.85, feature 0.97; spread between reps 0.10). 0.3.1 restores the 0.2.0 crux-tests skill verbatim and keeps the 0.3.0 additions for review, refactor, bug fixing and evidence-before-claims.

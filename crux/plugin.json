@@ -1,7 +1,7 @@
 {
   "name": "crux",
   "displayName": "crux",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A short combined skill set for lean, verified engineering in any language: smallest complete change, root-cause bug fixes at the highest enforcing level, behavior-level tests, two-pass verified-defect reviews.",
   "author": {
     "name": "s0mth1n"
