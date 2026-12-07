@@ -9,4 +9,4 @@ description: "Write tests with the crux method: observable behavior, expected va
 - For every boundary, test both sides and the boundary itself.
 - For each test ask: if someone flipped a comparison, dropped a state reset, or changed a constant, would this fail? If not, tighten it.
 - Cover every public function and every documented rule. One behavior per test, keep them short.
-- Run the suite and make sure it passes.
+- Run the suite fresh, read the whole output, and make sure it passes before you claim it does.

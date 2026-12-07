@@ -1,9 +1,18 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "crux",
-  "version": "0.2.0",
-  "description": "A short combined skill set for lean, verified engineering in any language: smallest complete change, root-cause bug fixes, behavior-level tests, defect-only reviews.",
-  "author": { "name": "s0mth1n" },
+  "version": "0.3.0",
+  "description": "A short combined skill set for lean, verified engineering in any language: smallest complete change, root-cause bug fixes at the highest enforcing level, behavior-level tests, two-pass verified-defect reviews.",
+  "author": {
+    "name": "s0mth1n"
+  },
   "license": "MIT",
-  "keywords": ["crux", "workflow", "tdd", "review", "debugging", "lean"]
+  "keywords": [
+    "crux",
+    "workflow",
+    "tdd",
+    "review",
+    "debugging",
+    "lean"
+  ]
 }

@@ -16,3 +16,19 @@ Rules are written in original words. "Measured" means a head-to-head result on t
 | Review each function against its doc comment, defects only | mattpocock code-review, superpowers review, pstack review | Measured: these three scored 1.00; ponytail-review (21 entries) and thermo (15) scored no better than reviews with 6 to 7 entries |
 | Look for data-loss error handling and unchecked input | thermo-nuclear | Mechanism |
 | Refactor: one place per logic, move callers then delete old path, small interface | pstack migrate-callers, mattpocock codebase-design | Mechanism; measured part: smallest refactor results were 70 to 80 lines from the lean skills |
+
+## crux 0.3.0 additions (pi harness, NIM nemotron, rep 1, 2026-12-07)
+
+| Rule | Inspired by | Basis |
+|---|---|---|
+| Evidence before claims: fresh full run, read whole output, count failures, keep run count and spread with a number | superpowers verification-before-completion, pstack explain-the-number | Measured: sp-vbc py 1.00 / js 0.90 on test-writing; explain-the-number 1.00/1.00 on the 14-bug fix task |
+| Fix at the highest level that makes the mistake impossible (structure, types/lint, test, docs last) | pstack correct | Measured: 1.00/1.00 on the 14-bug fix task |
+| Feature: sketch two shapes, one owner per state, callers know least | pstack architect | Measured: 1.00 feature score with second-leanest code (151 LOC vs 149-165 across 17 skills) |
+| Review: two passes (bugs, then structure), merge and weight overlaps | thermos (thermo-nuclear double review) | Measured: 0.93 py / 0.87 js on the 14-bug review task |
+| Review: verify every finding against the code before listing | superpowers receiving-code-review | Measured: 1.00/1.00 on the 14-bug review task, the only perfect cross-language score |
+| Review: structure pass hunts spaghetti growth, ad-hoc conditionals, two owners per state, 1000-line sprawl | thermo-nuclear-code-quality-review | Measured: 1.00 py / 0.93 js on the 14-bug review task |
+| Refactor: collapse one-caller wrappers, shrink state scope, 30-second reader test | pstack minimize-reader-load | Measured: 1.00 refactor score |
+| Refactor: move callers and delete the old path in the same wave, no compatibility layers | pstack migrate-callers | Measured: 1.00 refactor score, leanest result (94 LOC) |
+| Refactor: delete branches and layers rather than rearrange | thermo-nuclear-code-quality-review, mattpocock improve-codebase-architecture | Measured: both 1.00 refactor score |
+
+Excluded after measurement: pstack no-comments (0.81 refactor, regressed behavior), ponytail-audit (0.00 review both languages), ponytail-debt (0.00 review js), ponytail-gain and self-improve hooks (no code output), pstack interrogate and show-me-your-work (1.00 py but 0.00 js: spent all turns questioning, never wrote findings).
