@@ -48,3 +48,5 @@ Model: stealth/tinsel-alpha via pi, OpenRouter. n=5 for hard (12 injected bugs),
 | writing | 15k | 34k | 33k | 22k |
 
 Writing has no reliable quality score, so it is unmeasured. On NVIDIA nemotron-3.5-super (n=3 to 5) crux5 killed 0.77 of mutants on tests vs 0.56 with no skill; fix tasks sit at ceiling with no skill. Small n, one or two models: treat as indicative.
+
+Early-stop guard (crux 0.5.1): adding "write the test file first, never end a turn without a file on disk" to the tests rule. NVIDIA nemotron, tests task, n=5: 0 early stops, mean 0.92 mutants killed, 134k tokens. Same model, no skill: 0.72 with 1 early stop, 206k tokens; crux5: 0.73, 1 early stop, 184k; crux 0.5 without the guard: 0.56, 2 early stops, 106k. Small n, one model.
