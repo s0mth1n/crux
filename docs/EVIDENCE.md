@@ -35,3 +35,16 @@ Excluded after measurement: pstack no-comments (0.81 refactor, regressed behavio
 
 ## 0.3.1 (hybrid)
 0.3.0 did not beat 0.2.0 on the tests/feature cells (2 reps, NIM-pi: tests py 0.90, js 0.85, feature 0.97; spread between reps 0.10). 0.3.1 restores the 0.2.0 crux-tests skill verbatim and keeps the 0.3.0 additions for review, refactor, bug fixing and evidence-before-claims.
+
+## crux 0.5 (crux6), Dec 8 2026
+
+Model: stealth/tinsel-alpha via pi, OpenRouter. n=5 for hard (12 injected bugs), n=3 for the rest. Mean tokens per run (prompt + completion), score in brackets.
+
+| Task | control | crux 0.3.1 | crux5 | crux 0.5 |
+|---|---|---|---|---|
+| hard 12-bug fix | 38k (1.0) | 47k (1.0) | 42k (1.0) | 35k (1.0) |
+| tests (mutants killed) | 166k (1.0) | 230k (1.0) | 130k (1.0) | 124k (1.0) |
+| review (regex score) | 28k (0.33) | 42k (0.54) | 28k (0.29) | 28k (0.54) |
+| writing | 15k | 34k | 33k | 22k |
+
+Writing has no reliable quality score, so it is unmeasured. On NVIDIA nemotron-3.5-super (n=3 to 5) crux5 killed 0.77 of mutants on tests vs 0.56 with no skill; fix tasks sit at ceiling with no skill. Small n, one or two models: treat as indicative.
