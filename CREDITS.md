@@ -84,6 +84,15 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-plan` | [superpowers writing-plans](https://github.com/obra/superpowers/tree/main/skills/writing-plans) and [executing-plans](https://github.com/obra/superpowers/tree/main/skills/executing-plans) (task sizing, per-task check, a log of deviations, when to stop and ask) |
 | `crux-pr` | [cursor-team-kit new-branch-and-pr](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/new-branch-and-pr), [make-pr-easy-to-review](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/make-pr-easy-to-review) (tree-hash check before pushing rewritten history), [get-pr-comments](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/get-pr-comments); superpowers receiving-code-review |
 | `crux-guard` | [mattpocock git-guardrails](https://github.com/mattpocock/skills/tree/main/skills/misc/git-guardrails-claude-code) (the list of commands to stop on, written as a habit instead of a hook), gstack `careful`, `freeze` and `guard` |
+| `crux-ci` | [cursor-team-kit fix-ci](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/fix-ci) (first real error, one cause at a time, never loosen a check to get green), [loop-on-ci](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/loop-on-ci) (list all checks again after each push) |
+| `crux-conflicts` | [cursor-team-kit fix-merge-conflicts](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/fix-merge-conflicts) (read both sides and the base, regenerate lockfiles, do not push) |
+| `crux-handoff` | [mattpocock handoff](https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff) (a note a fresh session can continue from), gstack [context-save](https://github.com/garrytan/gstack/tree/main/context-save) |
+| `crux-retro` | [mattpocock retro](https://github.com/mattpocock/skills/tree/main/skills/engineering/retro), gstack [retro](https://github.com/garrytan/gstack/tree/main/retro) |
+| `crux-verify` | [cursor-team-kit verify-this](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/verify-this) (check a claim by running it) |
+| `crux-delegate` | superpowers [dispatching-parallel-agents](https://github.com/obra/superpowers/tree/main/skills/dispatching-parallel-agents) and [subagent-driven-development](https://github.com/obra/superpowers/tree/main/skills/subagent-driven-development) (independent tasks, fresh context, check what comes back) |
+| `crux-skill` | superpowers [writing-skills](https://github.com/obra/superpowers/tree/main/skills/writing-skills) (write a skill, trigger-test its description) |
+| `crux-research` | [mattpocock research](https://github.com/mattpocock/skills/tree/main/skills/engineering/research) (primary sources, run it instead of trusting a description) |
+| `crux-grill` | mattpocock [grilling](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) and [grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me) (on request only: question a plan until the gaps show) |
 
 ## gstack
 
