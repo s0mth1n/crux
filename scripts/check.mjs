@@ -58,6 +58,9 @@ console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL}`);
 
 // 4. The harnesses' own validators, when installed.
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
+const ht = run('node', ['scripts/test-hooks.mjs']);
+if (ht.status !== 0) fail(`hook tests: ${(ht.stderr || ht.stdout).trim().split('\n').slice(0, 3).join(' | ')}`);
+for (const f of ['claude-hooks/hooks.json', 'claude-hooks/session-start.sh', 'claude-hooks/guard.mjs', 'rules/crux.md']) if (!existsSync(join(root, f))) fail(`${f} missing`);
 for (const [cmd, args] of [['claude', ['plugin', 'validate', '.']], ['agy', ['plugin', 'validate', '.', '--strict']]]) {
   const r = run(cmd, args);
   if (r.error) console.log(`skip: ${cmd} not installed`);

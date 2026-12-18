@@ -1,0 +1,21 @@
+{
+  "description": "crux: load the core rules at session start; ask before destructive shell commands.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/claude-hooks/session-start.sh\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/claude-hooks/guard.mjs\"; fi", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
