@@ -1,7 +1,12 @@
 {
   "name": "s0mth1n-plugins",
+  "description": "Plugins by s0mth1n: lean, verified engineering skills for coding agents.",
   "owner": { "name": "s0mth1n" },
   "plugins": [
-    { "name": "crux", "source": "./crux", "description": "Short combined skill set for lean, verified engineering: fixes, tests, reviews, refactors." }
+    {
+      "name": "crux",
+      "source": "./",
+      "description": "Short combined skill set for lean, verified engineering: fixes, tests, reviews, refactors."
+    }
   ]
 }

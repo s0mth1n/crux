@@ -74,4 +74,21 @@ https://github.com/cursor/plugins (the skills live under `thermos/skills`)
 
 Two rules are credited to the thermo-nuclear pack as a whole in `docs/EVIDENCE.md` rather than to one skill: delete before you add, and look for data-loss error handling and unchecked input.
 
-Every link above was opened and checked on 2026-12-18. If one of these packs moves, a pull request fixing the link is welcome.
+## Toolkit skills (added after 0.3.1)
+
+The skills below were written in this repository's own words from the ideas in the sources. No upstream text is copied; harness-specific machinery (hooks, binaries, telemetry, subagent calls) is left out. Every source repository is MIT licensed, and each `cursor/plugins` folder used has its own MIT `LICENSE`. gstack's `NOTICE.md` lists files it derived from Apache-2.0 works; none of those files is used here.
+
+| crux skill | Ideas drawn from |
+|---|---|
+| `crux-unslop` | [pstack unslop](https://github.com/backnotprop/pstack/tree/main/skills/unslop) (prose patterns), [cursor-team-kit deslop](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/deslop) (code slop in a diff), [pstack no-comments](https://github.com/backnotprop/pstack/tree/main/skills/no-comments) (comment policy), ponytail's one-line `shortcut:` comment convention |
+| `crux-plan` | [superpowers writing-plans](https://github.com/obra/superpowers/tree/main/skills/writing-plans) and [executing-plans](https://github.com/obra/superpowers/tree/main/skills/executing-plans) (task sizing, per-task check, a log of deviations, when to stop and ask) |
+| `crux-pr` | [cursor-team-kit new-branch-and-pr](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/new-branch-and-pr), [make-pr-easy-to-review](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/make-pr-easy-to-review) (tree-hash check before pushing rewritten history), [get-pr-comments](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/get-pr-comments); superpowers receiving-code-review |
+| `crux-guard` | [mattpocock git-guardrails](https://github.com/mattpocock/skills/tree/main/skills/misc/git-guardrails-claude-code) (the list of commands to stop on, written as a habit instead of a hook), gstack `careful`, `freeze` and `guard` |
+
+## gstack
+
+https://github.com/garrytan/gstack
+
+Most gstack skills are generated from templates and call its own binaries, telemetry and hooks, so they are not portable text. What was used: the instructions block of `review/checklist.md` (check four regression classes before reporting a clean review) as an eval arm, and `hosts/agy.ts` as a verified reference for Antigravity skill paths, name limits and tool names.
+
+Every link in the first six sections was opened and checked on 2026-12-18. If one of these packs moves, a pull request fixing the link is welcome.

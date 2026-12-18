@@ -4,41 +4,47 @@ A short skill set for lean, verified engineering in any language. It combines th
 
 ## Skills
 
-- `crux`: the whole method in one short skill (about 400 words). Use this one.
+- `crux`: the whole method in one skill (about 700 words). Use this one.
 - `crux-fix`, `crux-tests`, `crux-review`: slices of `crux` for a single job. Not benchmarked separately.
 
 ## Install
 
-Claude Code:
+Status of each harness is tracked in `plan.md`. Only the checks listed here have been run.
+
+Claude Code (`claude plugin validate .` passes):
 
 ```bash
 /plugin marketplace add s0mth1n/crux
 /plugin install crux@s0mth1n-plugins
 ```
 
-Then invoke `/crux:crux` (or let it load on coding tasks).
+Then invoke `/crux:crux`, or let it load on coding tasks.
 
-Cursor: add the repository as a plugin source; the manifest is `crux/.cursor-plugin/plugin.json` and skills live in `crux/skills/`.
-
-Hermes Agent (also any agent that reads `SKILL.md` folders):
+Antigravity CLI (`agy plugin validate . --strict` passes; install not yet tested end to end):
 
 ```bash
-git clone https://github.com/s0mth1n/crux.git
-cp -r crux/crux/skills/crux ~/.hermes/skills/crux
-hermes chat -s crux
+agy plugin install https://github.com/s0mth1n/crux
 ```
+
+Any agent that reads `SKILL.md` folders: copy `skills/crux` into that agent's skills directory.
+
+Cursor: `.cursor-plugin/` manifests are present at the repo root; not tested.
 
 ## Layout
 
+The repository root is the plugin.
+
 ```
-.claude-plugin/marketplace.json   marketplace listing (Claude Code)
-.cursor-plugin/marketplace.json   marketplace listing (Cursor)
-crux/
-  .claude-plugin/plugin.json      manifest (Claude Code)
-  .cursor-plugin/plugin.json      manifest (Cursor)
-  plugin.json                     manifest copy at the plugin root
-  skills/<name>/SKILL.md          one folder per skill
+.claude-plugin/    plugin.json, marketplace.json (Claude Code)
+.antigravity-plugin/plugin.json                  (Antigravity)
+.cursor-plugin/    plugin.json, marketplace.json (Cursor, untested)
+skills/<name>/SKILL.md                           one folder per skill
+scripts/check.mjs  repo checks: versions, skill limits, harness validators
+evals/             eval harness and results (see evals/README.md)
+docs/EVIDENCE.md   where each rule comes from, and how it was measured
 ```
+
+Run `node scripts/check.mjs` before a release.
 
 ## License
 
