@@ -34,7 +34,10 @@ export const TRIGGERS = {
   'trigger-debug': T('crux-debug', 'test_parse fails about one run in five and I cannot tell why. Find the root cause.', d => { base(d); put(d, 'test_app.py', 'import random\nfrom app import parse\n\ndef test_parse():\n    assert parse("a\\n\\n b ") == ["a", "b"]\n    assert random.random() < 0.8\n'); }),
   'trigger-security': T('crux-security', 'Do a security review of login.py before we ship it.', d => put(d, 'login.py', 'import sqlite3\n\ndef login(db, name, pw):\n    q = "SELECT * FROM users WHERE name=\'%s\' AND pw=\'%s\'" % (name, pw)\n    return db.execute(q).fetchone()\n')),
   'trigger-orient': T('crux-orient', 'I just cloned this project and have never seen it. Help me understand how it is organised.', base),
+  'trigger-review': T('crux-review', 'Review the changes on this branch before I merge them.', d => { repo(d); git(d, 'checkout', '-qb', 'work'); put(d, 'app.py', APP + '\ndef mean(xs):\n    return sum(xs) / len(xs)\n'); git(d, 'commit', '-qam', 'add mean'); }),
+  'trigger-creative': T('crux-creative', 'Come up with a name and a one-line tagline for my new bakery in a former tram depot. Everything I have seen so far feels generic.'),
   // Controls: ordinary work that no toolkit skill should claim.
   'trigger-none-feature': { expectNone: true, prompt: 'Add a function mean(xs) to app.py that returns the average of a list.', setup: base, grade: () => ({ score: 0 }) },
   'trigger-none-rename': { expectNone: true, prompt: 'In app.py rename the parameter prices to amounts.', setup: base, grade: () => ({ score: 0 }) },
+  'trigger-none-commit': { expectNone: true, prompt: 'Write the commit message for this change: app.py gained a mean() function.', setup: base, grade: () => ({ score: 0 }) },
 };
