@@ -1,0 +1,77 @@
+# Credits
+
+crux was built by testing other people's skill packs on the same tasks and keeping what won. This is the short list of where the material came from: the packs, the skills credited from each, and a link to every one. `docs/EVIDENCE.md` has the rule-by-rule table; this file has the sources.
+
+"Measured" means a head-to-head result on the same task. "Mechanism" means no test separated it from the others, but the rule targets a failure the task design makes visible.
+
+Packs carry more skills than are listed here. These are the ones that survived measurement.
+
+## pstack
+
+https://github.com/backnotprop/pstack
+
+| Skill | What it contributed | Basis |
+|---|---|---|
+| [blast-radius](https://github.com/backnotprop/pstack/tree/main/skills/blast-radius) | Read first, list everything the change reaches | Measured |
+| [principle-subtract-before-you-add](https://github.com/backnotprop/pstack/tree/main/skills/principle-subtract-before-you-add) | Smallest complete change, delete before you add | Measured |
+| [principle-attack-the-premise](https://github.com/backnotprop/pstack/tree/main/skills/principle-attack-the-premise) | Check the stated cause against the code | Mechanism |
+| [principle-prove-it-works](https://github.com/backnotprop/pstack/tree/main/skills/principle-prove-it-works) | Run the tests, report what was and was not checked | Mechanism |
+| [tdd](https://github.com/backnotprop/pstack/tree/main/skills/tdd) | Reproduce first, one change at a time, step back after three failures | Mechanism |
+| [principle-fix-root-causes](https://github.com/backnotprop/pstack/tree/main/skills/principle-fix-root-causes) | Fix the root cause once, grep the callers | Mechanism |
+| [principle-migrate-callers-then-delete-legacy-apis](https://github.com/backnotprop/pstack/tree/main/skills/principle-migrate-callers-then-delete-legacy-apis) | Move the callers and delete the old path in the same wave, no compatibility layer | Measured |
+| [principle-minimize-reader-load](https://github.com/backnotprop/pstack/tree/main/skills/principle-minimize-reader-load) | Collapse one-caller wrappers, shrink state scope, the 30-second reader test | Measured |
+| [architect](https://github.com/backnotprop/pstack/tree/main/skills/architect) | Sketch two shapes, one owner per state, callers know the least | Measured |
+| [correct](https://github.com/backnotprop/pstack/tree/main/skills/correct) | Fix at the highest level that makes the mistake impossible | Measured |
+| [principle-explain-the-number](https://github.com/backnotprop/pstack/tree/main/skills/principle-explain-the-number) | Evidence before claims: keep the run count and the spread, with a number | Measured |
+| [principle-test-behavior-not-implementation](https://github.com/backnotprop/pstack/tree/main/skills/principle-test-behavior-not-implementation) | Test through the public interface, expected values from the spec, both sides of every boundary, would-it-fail check | Measured |
+
+Excluded after measurement: [no-comments](https://github.com/backnotprop/pstack/tree/main/skills/no-comments) (0.81 refactor score and it regressed behavior), [interrogate](https://github.com/backnotprop/pstack/tree/main/skills/interrogate) and [show-me-your-work](https://github.com/backnotprop/pstack/tree/main/skills/show-me-your-work) (1.00 in Python but 0.00 in JS: spent every turn questioning and never wrote findings).
+
+## superpowers
+
+https://github.com/obra/superpowers
+
+| Skill | What it contributed | Basis |
+|---|---|---|
+| [verification-before-completion](https://github.com/obra/superpowers/tree/main/skills/verification-before-completion) | Evidence before claims: a fresh full run, the whole output read, failures counted | Measured |
+| [systematic-debugging](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging) | Reproduce first, one change at a time, step back after three failures | Mechanism |
+| [test-driven-development](https://github.com/obra/superpowers/tree/main/skills/test-driven-development) | Spec lines become tests first | Mechanism |
+| [requesting-code-review](https://github.com/obra/superpowers/tree/main/skills/requesting-code-review) | Review each function against its doc comment, defects only | Measured |
+| [receiving-code-review](https://github.com/obra/superpowers/tree/main/skills/receiving-code-review) | Verify every finding against the code before listing it | Measured |
+
+## mattpocock
+
+https://github.com/mattpocock/skills (the skills live under `skills/engineering`)
+
+| Skill | What it contributed | Basis |
+|---|---|---|
+| [diagnosing-bugs](https://github.com/mattpocock/skills/tree/main/skills/engineering/diagnosing-bugs) | Reproduce first, one change at a time, step back after three failures | Mechanism |
+| [tdd](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) | Spec lines become tests first | Mechanism |
+| [code-review](https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review) | Review each function against its doc comment, defects only | Measured |
+| [codebase-design](https://github.com/mattpocock/skills/tree/main/skills/engineering/codebase-design) | One place per piece of logic, move the callers then delete the old path, small interface | Mechanism |
+| [improve-codebase-architecture](https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture) | Delete branches and layers rather than rearrange them | Measured |
+
+## ponytail
+
+https://github.com/DietrichGebert/ponytail
+
+| Skill | What it contributed | Basis |
+|---|---|---|
+| [ponytail](https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail) | Read first and list everything the change reaches, smallest complete change, fix the root cause once and grep the callers | Measured: it wrote the least code in the feature and refactor tasks (80 lines on the refactor against 108 for the control) |
+| [ponytail-review](https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail-review) | Review each function against its doc comment, defects only | Measured, and it is the reason the rule is written the way it is: 21 entries scored no better than reviews with 6 or 7 |
+
+Excluded after measurement: [ponytail-audit](https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail-audit) (0.00 on review in both languages), [ponytail-debt](https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail-debt) (0.00 on review in JS), [ponytail-gain](https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail-gain) and the self-improve hooks (no code output to score).
+
+## thermos (thermo-nuclear)
+
+https://github.com/cursor/plugins (the skills live under `thermos/skills`)
+
+| Skill | What it contributed | Basis |
+|---|---|---|
+| [thermos](https://github.com/cursor/plugins/tree/main/thermos/skills/thermos) | Two review passes, bugs then structure, merged and weighted where they overlap | Measured |
+| [thermo-nuclear-review](https://github.com/cursor/plugins/tree/main/thermos/skills/thermo-nuclear-review) | The bugs pass: correctness and security audit of the change | Measured |
+| [thermo-nuclear-code-quality-review](https://github.com/cursor/plugins/tree/main/thermos/skills/thermo-nuclear-code-quality-review) | The structure pass: spaghetti growth, ad-hoc conditionals, two owners per state, 1000-line sprawl; delete layers rather than rearrange them | Measured |
+
+Two rules are credited to the thermo-nuclear pack as a whole in `docs/EVIDENCE.md` rather than to one skill: delete before you add, and look for data-loss error handling and unchecked input.
+
+Every link above was opened and checked on 2026-12-18. If one of these packs moves, a pull request fixing the link is welcome.
