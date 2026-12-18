@@ -74,6 +74,4 @@ https://github.com/cursor/plugins (the skills live under `thermos/skills`)
 
 Two rules are credited to the thermo-nuclear pack as a whole in `docs/EVIDENCE.md` rather than to one skill: delete before you add, and look for data-loss error handling and unchecked input.
 
-## Links
-
 Every link above was opened and checked on 2026-12-18. If one of these packs moves, a pull request fixing the link is welcome.
