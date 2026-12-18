@@ -79,6 +79,17 @@ Verdict: **0.3.1 is not net positive.** On Claude Code it scores lower and spend
 
 Two grader findings from the first sweep, both fixed: the reference module disagreed with its own docs in two places (empty ranges in `overlaps`, a zero window in `RunningAverage`) and in one float edge in `round_cents`, which the 0.3.1 test-writing arm correctly noticed and the grader wrongly penalised. Earlier numbers are in `evals/results/superseded/`.
 
+
+### Core candidate results (2026-12-18, 12 cells = Python + JS, 3 reps)
+
+| | none | crux-0.3.1 | crux-core (107 words) |
+|---|---|---|---|
+| Claude Code haiku, mean score | 0.957 | 0.944 | 0.964 |
+| Claude Code haiku, tokens vs none | n/a | +44% | +10% |
+| `agy` (real HOME, 108 runs), mean score | 0.844 | 0.844 | 0.988 |
+| `agy` tokens vs none | n/a | +6% | +9% |
+
+The gain comes from one rule: after fixing the reported bugs, check the rest of the touched file against its docs (`fix-py` and `fix-js` on `agy`: 0.13 to 0.94-1.00). Other cells are at ceiling for these models, so they can only show "no harm". 0.3.1 fails the gate on both harnesses. `agy` numbers use the user's real HOME (their `ponytail` plugin and a `GEMINI.md` rule are active in every arm); see `evals/README.md`. Still to check: source-pack arms against `crux-core`, the full toolkit's token overhead, a second model tier.
 ## 3. Phases
 
 ### Phase 0: eval harness (blocks everything)
