@@ -19,14 +19,18 @@ const work = process.env.CRUX_EVAL_WORK || join(tmpdir(), 'crux-eval');
 const out = arg('out', join(HERE, 'results', `${new Date().toISOString().slice(0, 10)}-${harness}.jsonl`));
 mkdirSync(work, { recursive: true }); mkdirSync(dirname(out), { recursive: true });
 
-// skills mode: arm 'crux' = the repo's skills/; any other arm = evals/skillarms/<arm>/ (a folder of skill folders).
+// skills mode: arm 'crux' = the repo as installed (skills + Claude hooks); 'crux-nohooks' = the repo's skills/ only; any other arm = evals/skillarms/<arm>/ (a folder of skill folders).
 const REPO = join(HERE, '..');
-const skillsSrc = a => (a === 'crux' ? join(REPO, 'skills') : join(HERE, 'skillarms', a));
+const skillsSrc = a => (a === 'crux' || a === 'crux-nohooks' ? join(REPO, 'skills') : join(HERE, 'skillarms', a));
 function stagePlugin(a) { // claude needs a plugin dir; built once per arm per sweep
   const d = join(work, 'stage-' + a.replace(/\W/g, '_'));
   rmSync(d, { recursive: true, force: true }); mkdirSync(join(d, '.claude-plugin'), { recursive: true });
   writeFileSync(join(d, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'evalarm', version: '0.0.0', description: 'eval arm ' + a }));
   cpSync(skillsSrc(a), join(d, 'skills'), { recursive: true });
+  if (a === 'crux') { // the real install: Claude hooks too, wired through the manifest like the repo's own
+    cpSync(join(REPO, 'claude-hooks'), join(d, 'claude-hooks'), { recursive: true });
+    writeFileSync(join(d, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'evalarm', version: '0.0.0', description: 'eval arm ' + a, hooks: './claude-hooks/hooks.json' }));
+  }
   return d;
 }
 const armText = a => (a === 'none' ? null : readFileSync(join(HERE, 'arms', a.endsWith('.md') ? a : a + '.md'), 'utf8'));
