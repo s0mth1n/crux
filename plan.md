@@ -90,6 +90,23 @@ Two grader findings from the first sweep, both fixed: the reference module disag
 | `agy` tokens vs none | n/a | +6% | +9% |
 
 The gain comes from one rule: after fixing the reported bugs, check the rest of the touched file against its docs (`fix-py` and `fix-js` on `agy`: 0.13 to 0.94-1.00). Other cells are at ceiling for these models, so they can only show "no harm". 0.3.1 fails the gate on both harnesses. `agy` numbers use the user's real HOME (their `ponytail` plugin and a `GEMINI.md` rule are active in every arm); see `evals/README.md`. Still to check: source-pack arms against `crux-core`, the full toolkit's token overhead, a second model tier.
+
+### Source packs against the core (Claude Code haiku, instr mode, 12 cells, 3 reps)
+
+| arm | mean score | tokens vs none | words |
+|---|---|---|---|
+| none | 0.957 | n/a | 0 |
+| crux-core | 0.964 | +10% | 107 |
+| mattpocock | 0.951 | +55% | 4,690 |
+| gstack checklist | 0.937 | +3% | 544 |
+| pstack-extra | 0.932 | +15% | 769 |
+| ponytail | 0.931 | +20% | 1,297 |
+| crux-0.3.1 | 0.944 | +44% | 703 |
+| thermos | 0.917 | +30% | 2,745 |
+| superpowers | 0.906 | +76% | 4,674 |
+| pstack | 0.887 | +58% | 2,525 |
+
+No pack beats the no-rules arm; every pack loses 0.17 to 0.44 on `fix-py`. Only ponytail gains anywhere (+0.08 on `unslop`, both languages). Caveats: whole packs pasted as always-on text is a harsh delivery for packs built to load skills on demand, and haiku is at ceiling on six cells. Result: nothing from the packs is added to the core.
 ## 3. Phases
 
 ### Phase 0: eval harness (blocks everything)
