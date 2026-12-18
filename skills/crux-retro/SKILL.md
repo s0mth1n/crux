@@ -1,6 +1,7 @@
 ---
 name: crux-retro
-description: "Review a session or period for what to change in the agent's environment: missing checks, slow navigation, bloated instructions. Use when asked for a retro or lessons learned."
+description: "Review a session for what to change in the agent's setup. Use only when asked for a retro."
+disable-model-invocation: true
 ---
 
 # crux-retro

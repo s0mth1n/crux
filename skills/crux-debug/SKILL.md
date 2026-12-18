@@ -1,6 +1,6 @@
 ---
 name: crux-debug
-description: "Find the root cause of a bug that is not obvious: a flaky or intermittent failure, a regression, a slowdown, or a fix that did not work. Builds a fast repeatable failing check first."
+description: "Find the root cause of a non-obvious bug: flaky or intermittent failures, regressions, slowdowns, or a fix that did not work."
 ---
 
 # crux-debug

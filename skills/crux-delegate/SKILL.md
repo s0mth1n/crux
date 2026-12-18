@@ -1,6 +1,6 @@
 ---
 name: crux-delegate
-description: "Split work across subagents or parallel sessions safely. Use for several independent tasks, when a task needs a fresh context, or when asked to delegate."
+description: "Split independent tasks across subagents or parallel sessions safely. Use when asked to delegate or parallelize."
 ---
 
 # crux-delegate

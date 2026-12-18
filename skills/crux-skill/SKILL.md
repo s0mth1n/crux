@@ -1,6 +1,7 @@
 ---
 name: crux-skill
-description: "Write or fix an agent skill so it triggers and stays small. Use when creating, editing or debugging a skill or its description."
+description: "Write or fix an agent skill so it triggers and stays small. Use only when asked to create or edit a skill."
+disable-model-invocation: true
 ---
 
 # crux-skill

@@ -1,6 +1,6 @@
 ---
 name: crux-unslop
-description: "Remove AI slop from code or prose: narrating comments, padded docs, dead code, needless wrappers and options, filler words, chatbot phrases. Use when asked to clean up, deslop, unslop, tighten or de-AI a diff, file or text. Behavior and meaning stay."
+description: "Remove AI slop from code or prose: narrating comments, padded docs, dead code, needless wrappers, filler words. Use when asked to clean up or tighten."
 ---
 
 # crux-unslop

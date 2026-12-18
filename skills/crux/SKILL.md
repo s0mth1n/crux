@@ -1,6 +1,6 @@
 ---
 name: crux
-description: "Lean, verified engineering: smallest complete change, a sweep for sibling bugs after a fix, tests whose expected values come from the docs, and a closing line saying what was run. Use for any coding task."
+description: "Lean, verified engineering: smallest complete change, sweep for sibling bugs, doc-derived tests, say what was run. Use for any coding task."
 ---
 
 # crux

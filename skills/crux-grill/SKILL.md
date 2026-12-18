@@ -1,6 +1,7 @@
 ---
 name: crux-grill
-description: "Question the user until the open decisions about a request or design are settled. Use only when asked to be grilled or interviewed, or for a design discussion before any code."
+description: "Question the user until open decisions are settled. Use only when asked to be grilled."
+disable-model-invocation: true
 ---
 
 # crux-grill

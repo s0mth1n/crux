@@ -1,6 +1,6 @@
 ---
 name: crux-creative
-description: "Avoid the generic first answer in creative work: names, copy, ideas, stories, visual style, layout. Use when a creative choice is left open, or when asked to be less generic, boring, safe or cliche. Not for code identifiers, commit messages or docs."
+description: "Avoid the generic first answer in creative work: names, copy, ideas, visual style. Use when a creative choice is open or asked to be less generic."
 ---
 
 # crux-creative

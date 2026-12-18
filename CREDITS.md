@@ -96,6 +96,7 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-debug` | [mattpocock diagnosing-bugs](https://github.com/mattpocock/skills/tree/main/skills/engineering/diagnosing-bugs) (build a fast failing loop first, raise the rate of an intermittent bug, redact secrets), superpowers [systematic-debugging](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging) (root cause before any fix, step back after repeated failures) |
 | `crux-security` | [thermo-nuclear-review](https://github.com/cursor/plugins/tree/main/thermos/skills/thermo-nuclear-review) (security audit of a change, removed safeguards count as findings) |
 | `crux-orient` | pstack [blast-radius](https://github.com/backnotprop/pstack/tree/main/skills/blast-radius) (read first, find what already exists), ponytail's codebase-map idea |
+| `crux-creative` | [antialgorithm](https://github.com/mankidev/antialgorithm) by mankidev (MIT): name the default and move away from it, a reason from the brief for every choice, and the warning that an escape you reuse becomes the new default. Its scripts and text are not copied; the skill is written fresh. Measured: antialgorithm cut stock-word answers on both harnesses at +30% to +150% tokens (`evals/results/*creative*`) |
 
 ## gstack
 

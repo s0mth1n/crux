@@ -1,6 +1,6 @@
 ---
 name: crux-review
-description: "Review code for real defects with the crux method: two passes (bugs, then structure), every finding verified against the code, defects only. Use for code review without changing code."
+description: "Review code for real defects in two passes, bugs then structure, each finding verified. Use when asked to review a diff or branch."
 ---
 
 # crux-review

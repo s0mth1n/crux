@@ -1,6 +1,6 @@
 ---
 name: crux-ci
-description: "Get failing CI or PR checks to green: read the first real error, fix one cause at a time, re-check. Use when CI or checks fail."
+description: "Get failing CI or PR checks green: first real error, one cause at a time. Use when CI or checks fail."
 ---
 
 # crux-ci

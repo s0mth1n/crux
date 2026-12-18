@@ -1,6 +1,6 @@
 ---
 name: crux-handoff
-description: "Write a handoff note so a fresh session can continue, or read one and resume. Use when ending a session, running out of context, or asked to hand off or resume."
+description: "Write a handoff note so a fresh session can continue, or resume from one. Use when ending a session or running out of context."
 ---
 
 # crux-handoff

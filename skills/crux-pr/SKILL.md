@@ -1,6 +1,6 @@
 ---
 name: crux-pr
-description: "Ship and review pull requests: branch, focused commits, a PR a reviewer can follow, and replies to review comments. Use when asked to open, update or clean up a PR, or to handle PR review feedback."
+description: "Open, clean up or answer review on a pull request: branch, focused commits, a PR a reviewer can follow."
 ---
 
 # crux-pr

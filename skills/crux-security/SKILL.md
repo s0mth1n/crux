@@ -1,6 +1,6 @@
 ---
 name: crux-security
-description: "Review code for security defects: untrusted input, auth, secrets, injection, data exposure, unsafe defaults. Use when asked for a security review or audit, or when a change touches auth, input handling, secrets or permissions."
+description: "Review code for security defects: untrusted input, auth, secrets, injection. Use when asked for a security review or when code touches auth or secrets."
 ---
 
 # crux-security

@@ -12,7 +12,7 @@ const fail = m => errors.push(m);
 
 // Limits. agy: name == directory, description <= 1024, read_file returns <= 800 lines / 45 KiB.
 const DESC_MAX = 1024, LINES_MAX = 800, BYTES_MAX = 45 * 1024;
-const DESC_WORDS_EACH = 50, DESC_WORDS_TOTAL = 1500; // descriptions are what sits in context for every task
+const DESC_WORDS_EACH = 35, DESC_WORDS_TOTAL = 450; // descriptions are what sits in context for every task
 let descTotal = 0;
 const WORD_BUDGET = { crux: 130 }; // body words of the always-loaded skill; raise only with eval evidence
 

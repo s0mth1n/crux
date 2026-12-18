@@ -1,6 +1,6 @@
 ---
 name: crux-research
-description: "Investigate a question from primary sources and report findings with sources and confidence. Use for research, comparing options, or how an outside tool, library or standard works."
+description: "Investigate a question from primary sources; report findings with sources and confidence. Use for research or how an outside tool or standard works."
 ---
 
 # crux-research

@@ -1,6 +1,6 @@
 ---
 name: crux-orient
-description: "Get oriented in an unfamiliar codebase before changing it: structure, entry points, conventions, how to build and test. Use at the start of work in a project you have not seen, or when asked to explain or map one."
+description: "Map an unfamiliar codebase before changing it: structure, conventions, how to build and test. Use when starting in a project you have not seen."
 ---
 
 # crux-orient

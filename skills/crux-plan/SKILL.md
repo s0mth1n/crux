@@ -1,6 +1,6 @@
 ---
 name: crux-plan
-description: "Turn a request into a short checked plan, then carry it out step by step with a test or check per step. Use for multi-step or multi-file work, or when asked to plan, break down, spec or execute a plan."
+description: "Turn a multi-step request into a short checked plan and carry it out with a check per step. Use when asked to plan or break down work."
 ---
 
 # crux-plan
