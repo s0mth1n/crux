@@ -17,6 +17,10 @@ description: "Open, clean up or answer review on a pull request: branch, focused
 
 Find what slows a reviewer: noisy or fixup commits, a stale description, unrelated changes, mechanical and logic changes mixed, missing tests. Propose the plan first. Rewrite history only if asked or agreed, and never push a rewrite whose final tree differs from the original: compare tree hashes before and after.
 
+## Isolate and finish the work
+
+For work that should not touch the current tree, use a separate worktree or checkout on its own branch and confirm the tests pass there before changing anything. When the work is done and the full check passes, offer the choices: merge locally, open a PR, keep the branch, or discard it. Discard only on explicit confirmation, after listing what would be lost.
+
 ## Answer review comments
 
 1. Collect every review and discussion comment. Group by severity and by what action each needs.

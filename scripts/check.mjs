@@ -12,8 +12,8 @@ const fail = m => errors.push(m);
 
 // Limits. agy: name == directory, description <= 1024, read_file returns <= 800 lines / 45 KiB.
 const DESC_MAX = 1024, LINES_MAX = 800, BYTES_MAX = 45 * 1024;
-const DESC_WORDS_EACH = 35, DESC_WORDS_TOTAL = 450; // descriptions are what sits in context for every task
-let descTotal = 0;
+const DESC_WORDS_EACH = 35, DESC_WORDS_TOTAL = 500, DESC_WORDS_AUTO = 400; // descriptions are what sits in context for every task; AUTO counts only skills the model may invoke itself
+let descTotal = 0, descAuto = 0;
 const WORD_BUDGET = { crux: 130 }; // body words of the always-loaded skill; raise only with eval evidence
 
 // 1. One version everywhere.
@@ -42,7 +42,7 @@ for (const dir of readdirSync(join(root, 'skills'))) {
   if (fm.name !== dir) fail(`${rel}: name "${fm.name}" must equal directory "${dir}"`);
   if (!fm.description) fail(`${rel}: no description`);
   else if (fm.description.length > DESC_MAX) fail(`${rel}: description is ${fm.description.length} chars, max ${DESC_MAX}`);
-  const dw = (fm.description || '').split(/\s+/).filter(Boolean).length; descTotal += dw;
+  const dw = (fm.description || '').split(/\s+/).filter(Boolean).length; descTotal += dw; if (fm['disable-model-invocation'] !== 'true') descAuto += dw;
   if (dw > DESC_WORDS_EACH) fail(`${rel}: description is ${dw} words, max ${DESC_WORDS_EACH}`);
   if (text.split('\n').length > LINES_MAX || Buffer.byteLength(text) > BYTES_MAX) fail(`${rel}: over ${LINES_MAX} lines or 45 KiB`);
   const words = m[2].split(/\s+/).filter(Boolean).length;
@@ -54,7 +54,8 @@ for (const dir of readdirSync(join(root, 'skills'))) {
 }
 
 if (descTotal > DESC_WORDS_TOTAL) fail(`skill descriptions total ${descTotal} words, max ${DESC_WORDS_TOTAL}`);
-console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL}`);
+if (descAuto > DESC_WORDS_AUTO) fail(`auto-invocable descriptions total ${descAuto} words, max ${DESC_WORDS_AUTO}`);
+console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL} (auto-invocable ${descAuto} / ${DESC_WORDS_AUTO})`);
 
 // 4. The harnesses' own validators, when installed.
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
