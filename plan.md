@@ -235,9 +235,8 @@ Harnesses where I cannot run an install myself stay "manifest only" in the READM
 - The eval models (nemotron via NIM) may not match what users run. Spot-check the winning arm on one frontier model before release.
 - Harness manifests change; a drifted manifest fails silently. The build and check scripts matter more than any single manifest.
 
-## 6. Open questions for you
+## 6. Open decisions
 
-1. Where is the pi + NIM eval harness and its task set? Phase 0 depends on it.
-2. ~~Which harnesses do you use?~~ Answered: Claude Code and Antigravity. Still open: do you use Antigravity through the `agy` CLI, the App or the IDE? The plan tests all three; tell me which to do first.
-3. Do you want optional add-on skills for orchestration or PR workflow later, or should crux stay a pure engineering-method skill?
-4. Is the name `crux` and the `s0mth1n/crux` repo fixed?
+1. Hook default: ship the SessionStart hook on (gains on agy and in Claude fix cells, about +30% tokens everywhere, one possibly worse cell) or make it opt-in. Waiting on the maintainer.
+2. Version bump to 0.4.0 and release after decision 1. Nothing is pushed.
+3. agy: retest debug and verify descriptions and exercise the always-on rule live (needs quota).

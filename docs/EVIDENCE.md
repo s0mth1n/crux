@@ -52,18 +52,26 @@ Mean tokens per run against the no-plugin arm (125,009 tokens, $0.0076):
 
 Reading it honestly: per-task token counts vary a lot between identical runs (for example fix-js none 212k vs 160k to 244k in other arms), and the full plugin's mean score is 0.02 below none, within spread but not a gain. A toolkit skill fired in 7 of 144 plugin runs, almost all `crux-unslop` on unslop tasks. The extra tokens in the hooked arm follow the core text (it makes the model check the whole file), which is the behavior that pays off on agy. On haiku that spend buys no score. One zero (a test expecting a wrong value) accounts for the tests-js dip in the hooked arm. An earlier measurement of the skills-only plugin gave +19% to +21%; skills-only staging had no hooks. The numbers disagree by more than noise would suggest, so treat overhead as +3% to +28% depending on arm, not a single figure.
 
-### Confirmation run: none vs the full plugin with hooks (6 more reps per cell, 72 runs per arm)
+### Confirmation run and pooled per-cell verdict (Claude haiku, skills mode, 9 reps per cell)
 
-| | none | full plugin |
-|---|---|---|
-| Mean score, 12 cells | 0.943 | 0.956 |
-| Tokens per run | 118k | 155k (+31%) |
-| Cost per run | $0.0074 | $0.0097 (+31%) |
-| Turns | 5.5 | 6.3 |
+Pooled from the decomposition sweep (3 reps) and the confirmation sweep (6 reps) for each arm. The two no-plugin baselines differ by 0.02 in mean (0.962 and 0.943), which is larger than any average gain claimed here, so the per-cell table is the honest claim, not the mean.
 
-By cell: fix-py 0.86 to 0.99, fix-js 0.78 to 1.00 (the cells the core is built for, at +71% and +117% tokens); review, feature and refactor cells at ceiling for both, +8% to +32% tokens; unslop 0.86 to 0.82 (py) and 0.89 to 0.88 (js); tests-js 0.95 to 0.81; tests-py 0.99 to 0.98.
+| Cell | none | full plugin with hooks | diff |
+|---|---|---|---|
+| fix-py | 0.88 [0.75-1.00] | 0.99 [0.94-1.00] | +0.10 |
+| fix-js | 0.82 [0.13-1.00] | 1.00 [1.00-1.00] | +0.18 |
+| tests-py | 0.99 [0.94-1.00] | 0.97 [0.94-1.00] | -0.01 |
+| tests-js | 0.96 [0.94-1.00] | 0.75 [0.00-1.00] | -0.21 |
+| unslop-py | 0.86 [0.83-0.92] | 0.82 [0.78-0.92] | -0.04 |
+| unslop-js | 0.90 [0.83-0.92] | 0.87 [0.83-0.92] | -0.02 |
+| review, feature, refactor (6 cells) | 0.99 to 1.00 | 0.99 to 1.00 | 0.00 |
+| mean of 12 cells | 0.950 | 0.949 | -0.001 |
 
-So on haiku the full plugin gains about 0.01 on average, all of it in the fix cells, and costs about a third more tokens. On cells already at ceiling that is pure overhead. The tests-js drop comes from one zero in this run (a written test asserting a wrong expected value) plus one in the earlier split run: 2 of 9 hooked tests-js runs against 0 of 9 with no plugin. That is not significant at this sample size, but it is the one cell where the plugin may do harm and it is not resolved. The two overhead measurements (19% to 21% earlier, 28% and 31% with hooks) agree that the hooked plugin costs roughly +20% to +30% on Claude haiku.
+Tokens per run are about +30% (118k to 155k in the confirmation sweep alone, cost $0.0074 to $0.0097). Verdict on Claude haiku: the plugin gains in the two fix cells, loses a little on unslop and loses on tests-js, and averages out even, while spending about a third more tokens, mostly where there is no headroom. This does not pass the gate as a clean win on Claude. On agy the core's gain is larger (see above).
+
+The two tests-js zeros (2 of 9 hooked runs, 0 of 9 without a plugin) were read directly. In both, the model asserted something the documentation says and the reference code does not do: a split of -5 into 2 parts "sums to the total" (documented, but the code returns parts summing to -6), and two calls on the same calendar day with a limit of 1 (documented as "per calendar day", but the code compares exact timestamps). So the core's doc-first rule collided with two places where the fixture's reference code deviates from its own comments; the no-plugin arm avoided them by not testing there. A real user would see this as the test finding a real bug, but the grader scores it zero. This is a reading of two failures, not a controlled test. The fixture is left as is so earlier results stay comparable.
+
+The extra tokens are most likely the core's whole-file sweep, since the always-on text is the only part that changes behavior on plain tasks; this is an inference, not an isolated measurement. Earlier skills-only runs gave +19% to +21%, the decomposition gave +3% for the toolkit alone, +9% for the core skill alone and +28% with hooks: treat overhead as roughly +20% to +30% for the full plugin.
 
 ## Triggers (natural prompts that do not name the skill)
 
@@ -90,4 +98,4 @@ Claims that aligned models give less varied answers (Kirk et al.; "Artificial Hi
 
 ## Not tested
 
-Antigravity always-on rule in a live session; Cursor manifests; agy retest of the debug and verify descriptions (agy quota ran out); models other than haiku, Sonnet and agy's default.
+crux-design and crux-spec were each run once on haiku by slash-invoking them (the answers follow the skills' structure); no trigger or token measurement. Antigravity always-on rule in a live session; Cursor manifests; agy retest of the debug and verify descriptions (agy quota ran out); models other than haiku, Sonnet and agy's default.
