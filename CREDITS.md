@@ -93,6 +93,9 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-skill` | superpowers [writing-skills](https://github.com/obra/superpowers/tree/main/skills/writing-skills) (write a skill, trigger-test its description) |
 | `crux-research` | [mattpocock research](https://github.com/mattpocock/skills/tree/main/skills/engineering/research) (primary sources, run it instead of trusting a description) |
 | `crux-grill` | mattpocock [grilling](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) and [grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me) (on request only: question a plan until the gaps show) |
+| `crux-debug` | [mattpocock diagnosing-bugs](https://github.com/mattpocock/skills/tree/main/skills/engineering/diagnosing-bugs) (build a fast failing loop first, raise the rate of an intermittent bug, redact secrets), superpowers [systematic-debugging](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging) (root cause before any fix, step back after repeated failures) |
+| `crux-security` | [thermo-nuclear-review](https://github.com/cursor/plugins/tree/main/thermos/skills/thermo-nuclear-review) (security audit of a change, removed safeguards count as findings) |
+| `crux-orient` | pstack [blast-radius](https://github.com/backnotprop/pstack/tree/main/skills/blast-radius) (read first, find what already exists), ponytail's codebase-map idea |
 
 ## gstack
 

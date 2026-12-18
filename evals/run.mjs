@@ -12,7 +12,7 @@ import { TASKS } from './tasks.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const harness = arg('harness', 'claude'), model = arg('model', harness === 'claude' ? 'haiku' : 'gemini-4-hydrogen-low');
-const arms = arg('arms', 'none').split(','), tasks = arg('tasks', Object.keys(TASKS).join(',')).split(',');
+const arms = arg('arms', 'none').split(','), tasks = arg('tasks', Object.keys(TASKS).filter(k => !k.startsWith('trigger-')).join(',')).split(',');
 const reps = +arg('reps', 1), conc = +arg('j', 1), timeoutS = +arg('timeout', 600);
 const mode = arg('mode', 'instr'); // instr: arm text as always-on instructions. skills: arm is a skills folder installed as real skills.
 const work = process.env.CRUX_EVAL_WORK || join(tmpdir(), 'crux-eval');
@@ -110,7 +110,7 @@ async function one(arm, taskId, rep) {
     console.error(`INFRA FAILURE (exit ${r.code}, 0 tokens) ${arm} ${taskId} rep${rep}: not recorded. ${String(r.so).slice(0, 160)}`);
     process.exitCode = 4; process.exit(4);
   }
-  let grade; try { grade = task.grade(dir); } catch (e) { grade = { score: 0, graderError: String(e).slice(0, 200) }; }
+  let grade; try { grade = task.grade(dir); if (task.expect || task.expectNone) { const u = used || []; const toolkit = u.filter(x => x !== 'crux'); grade = { score: task.expect ? +u.includes(task.expect) : +(toolkit.length === 0), expect: task.expect || 'none' }; } } catch (e) { grade = { score: 0, graderError: String(e).slice(0, 200) }; }
   const rec = { harness, model, mode, arm, task: taskId, rep, ...grade, ms: r.ms, exit: r.code, cost: num(meta.total_cost_usd), turns: num(meta.num_turns), ...tokenUse(meta), skillsUsed: used, dir };
   appendFileSync(out, JSON.stringify(rec) + '\n');
   console.log(`${arm.padEnd(14)} ${taskId.padEnd(12)} rep${rep} score=${(+rec.score).toFixed(2)} ${Math.round(r.ms / 1000)}s${rec.cost != null ? ' $' + rec.cost.toFixed(3) : ''}${r.code ? ' exit=' + r.code : ''}`);
