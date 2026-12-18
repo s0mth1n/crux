@@ -27,8 +27,8 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 
 ## What the measurements say (short version)
 
-- The core is a clear gain on Antigravity's default model (fix tasks went from 0.13 to about 0.95 to 1.00) at about +9% tokens. On Claude haiku and Sonnet it is neutral on score; the extra tokens are the core doing its sibling-bug sweep.
-- The toolkit skills almost never fire on plain engineering tasks, so they cost little there. Measured idle overhead of the toolkit (18 skills at measurement time, before design and spec were added): about +3% tokens, which is within run-to-run noise.
+- The core is a clear gain on Antigravity's default model (fix tasks went from 0.13 to about 0.95 to 1.00) at about +9% tokens. On Claude haiku the full plugin with hooks scored 0.956 against 0.943 for no plugin (72 runs per arm), all of it in the fix cells, for about +31% tokens and cost. One cell, JavaScript test-writing, scored lower with the plugin (0.81 against 0.95) and is unresolved. On Sonnet the core was neutral.
+- The toolkit skills almost never fire on plain engineering tasks. Measured idle overhead of the toolkit alone (18 skills at measurement time, before design and spec were added): about +3% tokens, within run-to-run noise. Most of the extra cost comes from the always-on core and hook.
 - Every other popular pack, pasted in as always-on text, scored at or below no rules on these tasks. That delivery is harsh for packs built to load on demand, so read it as "nothing worth copying into the always-on core", not "those packs are bad".
 - Small models fire toolkit skills unreliably. Sonnet fires most of them from natural prompts; `crux-guard` and `crux-verify` are the weak ones.
 

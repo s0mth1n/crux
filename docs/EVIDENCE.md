@@ -52,6 +52,19 @@ Mean tokens per run against the no-plugin arm (125,009 tokens, $0.0076):
 
 Reading it honestly: per-task token counts vary a lot between identical runs (for example fix-js none 212k vs 160k to 244k in other arms), and the full plugin's mean score is 0.02 below none, within spread but not a gain. A toolkit skill fired in 7 of 144 plugin runs, almost all `crux-unslop` on unslop tasks. The extra tokens in the hooked arm follow the core text (it makes the model check the whole file), which is the behavior that pays off on agy. On haiku that spend buys no score. One zero (a test expecting a wrong value) accounts for the tests-js dip in the hooked arm. An earlier measurement of the skills-only plugin gave +19% to +21%; skills-only staging had no hooks. The numbers disagree by more than noise would suggest, so treat overhead as +3% to +28% depending on arm, not a single figure.
 
+### Confirmation run: none vs the full plugin with hooks (6 more reps per cell, 72 runs per arm)
+
+| | none | full plugin |
+|---|---|---|
+| Mean score, 12 cells | 0.943 | 0.956 |
+| Tokens per run | 118k | 155k (+31%) |
+| Cost per run | $0.0074 | $0.0097 (+31%) |
+| Turns | 5.5 | 6.3 |
+
+By cell: fix-py 0.86 to 0.99, fix-js 0.78 to 1.00 (the cells the core is built for, at +71% and +117% tokens); review, feature and refactor cells at ceiling for both, +8% to +32% tokens; unslop 0.86 to 0.82 (py) and 0.89 to 0.88 (js); tests-js 0.95 to 0.81; tests-py 0.99 to 0.98.
+
+So on haiku the full plugin gains about 0.01 on average, all of it in the fix cells, and costs about a third more tokens. On cells already at ceiling that is pure overhead. The tests-js drop comes from one zero in this run (a written test asserting a wrong expected value) plus one in the earlier split run: 2 of 9 hooked tests-js runs against 0 of 9 with no plugin. That is not significant at this sample size, but it is the one cell where the plugin may do harm and it is not resolved. The two overhead measurements (19% to 21% earlier, 28% and 31% with hooks) agree that the hooked plugin costs roughly +20% to +30% on Claude haiku.
+
 ## Triggers (natural prompts that do not name the skill)
 
 - Plain tasks (feature, rename, commit) never fired a toolkit skill on any model.

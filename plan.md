@@ -113,6 +113,7 @@ No pack beats the no-rules arm; every pack loses 0.17 to 0.44 on `fix-py`. Only 
 - Overhead decomposition (haiku, skills mode, 12 cells, 3 reps, vs none = 125k tokens): 18 toolkit skills +3%, core skill +9%, all 21 skills +14%, full plugin with hooks +28%. Toolkit skills fired in 7 of 144 runs. The hook adds the core text, whose sibling sweep costs tokens and buys score only on agy. Score of the full plugin on haiku is 0.935 vs 0.962 none (within spread, not a gain). Per-run token noise is large.
 - Triggers: controls clean on every model; Sonnet fires 13 of 15 auto-invocable skills at 1.00; guard 0.00, verify 0.50. agy retest pending (quota).
 - Creative: `crux-creative` cuts stock words only where it loads (names). antialgorithm is stronger but +130% tokens, so not bundled.
+- Confirmation (72 runs per arm, haiku): full plugin 0.956 vs none 0.943, +31% tokens and cost. Gain is in fix cells (fix-py 0.86 to 0.99, fix-js 0.78 to 1.00); tests-js 0.95 to 0.81 (2 zeros in 9 hooked runs, not significant, unresolved); unslop -0.04 py. Gate verdict on Claude: not a clean pass, because tests-js is lower and tokens are up where there is no headroom.
 - Dropped from 0.3.1: crux-fix, crux-tests (covered by the core).
 - Open: ship decision depends on the user accepting that on Claude the plugin is neutral on score with extra tokens, and a gain on agy. Full numbers in docs/EVIDENCE.md.
 
