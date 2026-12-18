@@ -7,6 +7,11 @@ A short skill set for lean, verified engineering in any language. It combines th
 - `crux`: the whole method in one skill (about 700 words). Use this one.
 - `crux-fix`, `crux-tests`, `crux-review`: slices of `crux` for a single job. Not benchmarked separately.
 
+## Hooks and rules
+
+- Claude Code: a `SessionStart` hook loads the core rules into every session (about 150 tokens). A `PreToolUse` guard asks before force pushes, `git reset --hard`, recursive deletes of a root or home folder, `DROP TABLE` and similar. It never blocks outright and adds no tokens unless it fires. Both are covered by `scripts/test-hooks.mjs` and were run in a live session.
+- Antigravity: `rules/crux.md` is an always-on rule with the same text. It passes `agy plugin validate --strict`; it has not yet been exercised in a live agy session.
+
 ## Install
 
 Status of each harness is tracked in `plan.md`. Only the checks listed here have been run.
