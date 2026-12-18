@@ -28,8 +28,6 @@ cp -r crux/crux/skills/crux ~/.hermes/skills/crux
 hermes chat -s crux
 ```
 
-The repository is private, so the clone needs a GitHub login with access.
-
 ## Layout
 
 ```
