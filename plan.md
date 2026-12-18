@@ -107,6 +107,15 @@ The gain comes from one rule: after fixing the reported bugs, check the rest of 
 | pstack | 0.887 | +58% | 2,525 |
 
 No pack beats the no-rules arm; every pack loses 0.17 to 0.44 on `fix-py`. Only ponytail gains anywhere (+0.08 on `unslop`, both languages). Caveats: whole packs pasted as always-on text is a harsh delivery for packs built to load skills on demand, and haiku is at ceiling on six cells. Result: nothing from the packs is added to the core.
+### Toolkit, overhead, triggers and creative (2026-12-19)
+
+- 21 skills, descriptions 462 words total (auto-invocable 363). grill, retro, skill, design and spec are on-request only.
+- Overhead decomposition (haiku, skills mode, 12 cells, 3 reps, vs none = 125k tokens): 18 toolkit skills +3%, core skill +9%, all 21 skills +14%, full plugin with hooks +28%. Toolkit skills fired in 7 of 144 runs. The hook adds the core text, whose sibling sweep costs tokens and buys score only on agy. Score of the full plugin on haiku is 0.935 vs 0.962 none (within spread, not a gain). Per-run token noise is large.
+- Triggers: controls clean on every model; Sonnet fires 13 of 15 auto-invocable skills at 1.00; guard 0.00, verify 0.50. agy retest pending (quota).
+- Creative: `crux-creative` cuts stock words only where it loads (names). antialgorithm is stronger but +130% tokens, so not bundled.
+- Dropped from 0.3.1: crux-fix, crux-tests (covered by the core).
+- Open: ship decision depends on the user accepting that on Claude the plugin is neutral on score with extra tokens, and a gain on agy. Full numbers in docs/EVIDENCE.md.
+
 ## 3. Phases
 
 ### Phase 0: eval harness (blocks everything)

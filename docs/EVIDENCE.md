@@ -1,37 +1,80 @@
-# Where each rule in crux comes from
+# Evidence
 
-Rules are written in original words. "Measured" means a head-to-head result on the same task; "mechanism" means no test separated it from the others, but the rule targets a failure that is visible in the task design.
+All numbers come from `evals/results/*.jsonl` (raw rows kept; `node evals/report.mjs <files>` prints them). Graders are deterministic: hidden tests, mutation kill rate, planted-bug F1, lines of code. No model judges another. 12 cells = 6 task types x Python and JavaScript, 3 reps per cell unless stated. Spread is the min to max of reps.
 
-| Rule | Inspired by | Basis |
+Models: Claude Code with haiku (main) and Sonnet (check); Antigravity `agy` default model. agy runs used the maintainer's real home (their own plugin and rule were active in every arm, so arms compare fairly, absolute scores do not compare with other setups).
+
+## Gate
+
+A rule or skill ships only if it is at least as good as no rules in every cell, with tokens justified by a real gain. Toolkit skills also need a distinct job, portable text and a trigger test.
+
+## The core (110 words)
+
+| Harness | Arm | Mean score | Tokens vs none |
+|---|---|---|---|
+| Claude haiku, 12 cells | none | 0.957 | n/a |
+| | crux 0.3.1 text (703 words) | 0.944 | +44% |
+| | crux core (107 words) | 0.964 | +10% |
+| agy, 12 cells, 108 runs | none | 0.844 | n/a |
+| | crux 0.3.1 | 0.844 | +6% |
+| | crux core | 0.988 | +9% |
+
+The agy gain is in the fix cells: fix-py 0.13 to 0.94, fix-js 0.13 to 1.00. The shipped text (core2, 110 words) was re-run on the fix and tests cells: Claude 0.96 to 0.98 per cell, agy 0.94 to 1.00. On Sonnet (partial, 3 reps) it equals no rules in score; tokens flat, output tokens -14%. So: clear gain on agy, neutral elsewhere.
+
+The old 0.3.1 text lost to no rules on haiku and cost +44% tokens, so it was replaced.
+
+## Other packs, pasted as always-on text (Claude haiku, 12 cells)
+
+| Arm | Score | Tokens vs none |
 |---|---|---|
-| Read first, list everything the change reaches | ponytail, pstack blast-radius | Measured: ponytail wrote the least code in feature and refactor tasks (80 vs 108 lines refactor, control 108) |
-| Smallest complete change, delete before add | ponytail, pstack subtract, thermo-nuclear | Measured (same runs) |
-| Check the stated cause against the code | pstack attack-the-premise | Mechanism |
-| Run tests, report what was and was not checked | superpowers verification, pstack prove-it | Mechanism (no ceiling separation) |
-| Reproduce first, one change at a time, step back after three failures | superpowers debugging, mattpocock diagnosing-bugs, pstack tdd | Mechanism: all bug-fix variants reached ceiling, so no ranking |
-| Fix root cause once, grep callers | pstack fix-root-causes, ponytail | Mechanism |
-| Sweep neighbouring code for the same fault | issue lists covered 5 of 8 planted bugs; every top run found the rest | Mechanism |
-| Spec lines become tests first | superpowers tdd, mattpocock tdd | Mechanism for features |
-| Test through the public interface, expected values from spec, both sides of boundaries, would-it-fail check | pstack tdd + test-behavior | Measured: only skill set with 3 of 3 perfect mutant scores in the Python test-writing round |
-| Review each function against its doc comment, defects only | mattpocock code-review, superpowers review, pstack review | Measured: these three scored 1.00; ponytail-review (21 entries) and thermo (15) scored no better than reviews with 6 to 7 entries |
-| Look for data-loss error handling and unchecked input | thermo-nuclear | Mechanism |
-| Refactor: one place per logic, move callers then delete old path, small interface | pstack migrate-callers, mattpocock codebase-design | Mechanism; measured part: smallest refactor results were 70 to 80 lines from the lean skills |
+| none | 0.957 | n/a |
+| mattpocock | 0.951 | +55% |
+| gstack checklist | 0.937 | +3% |
+| pstack-extra | 0.932 | +15% |
+| ponytail | 0.931 | +20% |
+| thermos | 0.917 | +30% |
+| superpowers | 0.906 | +76% |
+| pstack | 0.887 | +58% |
 
-## crux 0.3.0 additions (pi harness, NIM nemotron, rep 1, 2026-12-07)
+None beat no rules. They lose 0.17 to 0.44 on fix-py. Only ponytail gained anywhere (+0.08 on unslop). Caveat: these packs are built to load skill by skill, and haiku is at ceiling on six cells. Their ideas appear in the toolkit skills instead (see CREDITS.md).
 
-| Rule | Inspired by | Basis |
+## Idle overhead of the full plugin (Claude haiku, skills mode, 12 cells, 3 reps)
+
+Mean tokens per run against the no-plugin arm (125,009 tokens, $0.0076):
+
+| Arm | Tokens | Score |
 |---|---|---|
-| Evidence before claims: fresh full run, read whole output, count failures, keep run count and spread with a number | superpowers verification-before-completion, pstack explain-the-number | Measured: sp-vbc py 1.00 / js 0.90 on test-writing; explain-the-number 1.00/1.00 on the 14-bug fix task |
-| Fix at the highest level that makes the mistake impossible (structure, types/lint, test, docs last) | pstack correct | Measured: 1.00/1.00 on the 14-bug fix task |
-| Feature: sketch two shapes, one owner per state, callers know least | pstack architect | Measured: 1.00 feature score with second-leanest code (151 LOC vs 149-165 across 17 skills) |
-| Review: two passes (bugs, then structure), merge and weight overlaps | thermos (thermo-nuclear double review) | Measured: 0.93 py / 0.87 js on the 14-bug review task |
-| Review: verify every finding against the code before listing | superpowers receiving-code-review | Measured: 1.00/1.00 on the 14-bug review task, the only perfect cross-language score |
-| Review: structure pass hunts spaghetti growth, ad-hoc conditionals, two owners per state, 1000-line sprawl | thermo-nuclear-code-quality-review | Measured: 1.00 py / 0.93 js on the 14-bug review task |
-| Refactor: collapse one-caller wrappers, shrink state scope, 30-second reader test | pstack minimize-reader-load | Measured: 1.00 refactor score |
-| Refactor: move callers and delete the old path in the same wave, no compatibility layers | pstack migrate-callers | Measured: 1.00 refactor score, leanest result (94 LOC) |
-| Refactor: delete branches and layers rather than rearrange | thermo-nuclear-code-quality-review, mattpocock improve-codebase-architecture | Measured: both 1.00 refactor score |
+| 18 toolkit skills (design and spec not yet added), no core, no hooks | +3% | 0.957 |
+| core skill only | +9% | 0.969 |
+| all 21 skills, no hooks | +14% | 0.940 |
+| full plugin with hooks | +28% | 0.935 |
+| none | 0 | 0.962 |
 
-Excluded after measurement: pstack no-comments (0.81 refactor, regressed behavior), ponytail-audit (0.00 review both languages), ponytail-debt (0.00 review js), ponytail-gain and self-improve hooks (no code output), pstack interrogate and show-me-your-work (1.00 py but 0.00 js: spent all turns questioning, never wrote findings).
+Reading it honestly: per-task token counts vary a lot between identical runs (for example fix-js none 212k vs 160k to 244k in other arms), and the full plugin's mean score is 0.02 below none, within spread but not a gain. A toolkit skill fired in 7 of 144 plugin runs, almost all `crux-unslop` on unslop tasks. The extra tokens in the hooked arm follow the core text (it makes the model check the whole file), which is the behavior that pays off on agy. On haiku that spend buys no score. One zero (a test expecting a wrong value) accounts for the tests-js dip in the hooked arm. An earlier measurement of the skills-only plugin gave +19% to +21%; skills-only staging had no hooks. The numbers disagree by more than noise would suggest, so treat overhead as +3% to +28% depending on arm, not a single figure.
 
-## 0.3.1 (hybrid)
-0.3.0 did not beat 0.2.0 on the tests/feature cells (2 reps, NIM-pi: tests py 0.90, js 0.85, feature 0.97; spread between reps 0.10). 0.3.1 restores the 0.2.0 crux-tests skill verbatim and keeps the 0.3.0 additions for review, refactor, bug fixing and evidence-before-claims.
+## Triggers (natural prompts that do not name the skill)
+
+- Plain tasks (feature, rename, commit) never fired a toolkit skill on any model.
+- Sonnet, after description rewrites: unslop, plan, pr, ci, conflicts, handoff, delegate, research, debug, security, orient, review, creative all 1.00; verify 0.50; guard 0.00. grill, retro and skill are on-request only by design.
+- agy (before the debug and verify rewrites): 16 of 18 at 1.00; debug 0.00 and verify 0.33. Not re-run after the rewrites.
+- Haiku: mean fire rate 0.56. Small models skip skills.
+
+## Creative skill (8 reps, Claude haiku; stock = share of answers containing a cliche word)
+
+Diversity is not quality; no judge model was used.
+
+| Task | none stock | crux-creative skill stock | antialgorithm stock |
+|---|---|---|---|
+| names | 0.38 | 0.00 (skill fired) | 0.25 |
+| game idea | 0.75 | 1.00 (did not fire) | 0.38 |
+| poster | 0.38 | 0.50 (did not fire) | 0.00 |
+
+As always-on text (145 words): stock 0.50 to 0.00 on names, 0.75 to 0.00 on posters, 1.00 to 0.88 on games; tokens within +5%. antialgorithm lowers similarity and cliches more, at +130% to +156% tokens on Claude (+29% to +41% on agy), so it is not bundled. `crux-creative` fires only when the prompt is plainly about naming. On the other two tasks it did not load. Treat it as a modest, cheap skill, not a proven one.
+
+## Literature caveat
+
+Claims that aligned models give less varied answers (Kirk et al.; "Artificial Hivemind", arXiv 2510.22954) and that prompting for several answers helps (Verbalized Sampling, arXiv 2510.01171) were read as abstracts only; one re-evaluation disputes the first. They motivated `crux-creative`; our own measurements are the basis for keeping it.
+
+## Not tested
+
+Antigravity always-on rule in a live session; Cursor manifests; agy retest of the debug and verify descriptions (agy quota ran out); models other than haiku, Sonnet and agy's default.

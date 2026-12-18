@@ -1,56 +1,71 @@
 # crux
 
-A short skill set for lean, verified engineering in any language. It combines the habits that scored best in head-to-head tests on the same tasks: smallest complete change, root-cause bug fixes with a sweep for sibling faults, tests that check behavior at both sides of every boundary, and reviews that list only real defects.
+An agent plugin with a small always-on method and a set of on-demand skills for everyday engineering work. Everything in it had to pass a measurement gate: a rule ships only if it scored at least as well as having no rules, on the same tasks, in Python and JavaScript. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for numbers, including the ones that are not flattering.
 
-## Skills
+## What you get
 
-- `crux`: the whole method in one skill (about 700 words). Use this one.
-- `crux-fix`, `crux-tests`, `crux-review`: slices of `crux` for a single job. Not benchmarked separately.
+**Core method (always on, 110 words, about 150 tokens).** Smallest complete change; after fixing a reported bug, check the rest of the touched file against its documentation; tests take expected values from the documentation and cover both sides of each boundary; finish with one line saying what was run and what was not.
+
+**Toolkit skills (loaded only when the task calls for them).** 20 skills, each with a distinct job. The 15 auto-invocable ones are described in about 20 words each, so idle cost is small.
+
+| Skill | Job |
+|---|---|
+| `crux` | the core method above |
+| `crux-review`, `crux-security` | review a diff for real defects in two passes; security review |
+| `crux-debug`, `crux-verify` | root-cause hunting for hard bugs; check a claim about code by running it |
+| `crux-unslop` | strip filler from code and prose |
+| `crux-plan`, `crux-orient`, `crux-research` | plan multi-step work; map an unfamiliar codebase; investigate from primary sources |
+| `crux-pr`, `crux-ci`, `crux-conflicts` | branches, commits and PRs (including worktrees); get CI green; resolve conflicts |
+| `crux-guard`, `crux-delegate`, `crux-handoff` | safety before destructive commands; split work across agents; hand off between sessions |
+| `crux-creative` | avoid the generic first answer in names, copy, ideas and visual style |
+| `crux-design`, `crux-spec`, `crux-grill`, `crux-retro`, `crux-skill` | on request only (never auto-invoked): design a change, write a spec, be questioned, session retro, write a skill |
 
 ## Hooks and rules
 
-- Claude Code: a `SessionStart` hook loads the core rules into every session. The core is 110 words (roughly 150 tokens). A `PreToolUse` guard asks before force pushes, `git reset --hard`, recursive deletes of a root or home folder, `DROP TABLE` and similar. It never blocks outright and adds no tokens unless it fires. Both are covered by `scripts/test-hooks.mjs` and were run in a live session.
-- Antigravity: `rules/crux.md` is an always-on rule with the same text. It passes `agy plugin validate --strict`; it has not yet been exercised in a live agy session.
+- **Claude Code:** a `SessionStart` hook prints the core method into every session. A `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks. 35 checks in `scripts/test-hooks.mjs`; both hooks were also seen working in a live session.
+- **Antigravity:** `rules/crux.md` is an always-on rule with the same core text. It passes `agy plugin validate --strict`; it has not been exercised in a live agy session.
+
+## What the measurements say (short version)
+
+- The core is a clear gain on Antigravity's default model (fix tasks went from 0.13 to about 0.95 to 1.00) at about +9% tokens. On Claude haiku and Sonnet it is neutral on score; the extra tokens are the core doing its sibling-bug sweep.
+- The toolkit skills almost never fire on plain engineering tasks, so they cost little there. Measured idle overhead of the toolkit (18 skills at measurement time, before design and spec were added): about +3% tokens, which is within run-to-run noise.
+- Every other popular pack, pasted in as always-on text, scored at or below no rules on these tasks. That delivery is harsh for packs built to load on demand, so read it as "nothing worth copying into the always-on core", not "those packs are bad".
+- Small models fire toolkit skills unreliably. Sonnet fires most of them from natural prompts; `crux-guard` and `crux-verify` are the weak ones.
 
 ## Install
 
-Status of each harness is tracked in `plan.md`. Only the checks listed here have been run.
-
-Claude Code (`claude plugin validate .` passes):
+Claude Code (`claude plugin validate .` passes; install tested into a throwaway config):
 
 ```bash
 /plugin marketplace add s0mth1n/crux
 /plugin install crux@s0mth1n-plugins
 ```
 
-Then invoke `/crux:crux`, or let it load on coding tasks.
-
-Antigravity CLI (`agy plugin validate . --strict` passes; install not yet tested end to end):
+Antigravity CLI (`agy plugin validate . --strict` passes; install tested into a clean home):
 
 ```bash
 agy plugin install https://github.com/s0mth1n/crux
 ```
 
-Any agent that reads `SKILL.md` folders: copy `skills/crux` into that agent's skills directory.
-
-Cursor: `.cursor-plugin/` manifests are present at the repo root; not tested.
+Any agent that reads `SKILL.md` folders: copy the skills you want into its skills directory. Cursor: `.cursor-plugin/` manifests are present, untested.
 
 ## Layout
 
-The repository root is the plugin.
-
 ```
-.claude-plugin/    plugin.json, marketplace.json (Claude Code)
-.antigravity-plugin/plugin.json                  (Antigravity)
-.cursor-plugin/    plugin.json, marketplace.json (Cursor, untested)
-skills/<name>/SKILL.md                           one folder per skill
-scripts/check.mjs  repo checks: versions, skill limits, harness validators
-evals/             eval harness and results (see evals/README.md)
-docs/EVIDENCE.md   where each rule comes from, and how it was measured
+.claude-plugin/        plugin.json, marketplace.json
+.antigravity-plugin/   plugin.json
+.cursor-plugin/        manifests (untested)
+claude-hooks/          SessionStart and PreToolUse hooks (Claude Code)
+rules/crux.md          always-on rule (Antigravity), generated from skills/crux
+skills/<name>/SKILL.md
+scripts/check.mjs      versions, limits, no tool or language names, hook tests, validators
+evals/                 eval harness, tasks and raw results (evals/README.md)
+docs/EVIDENCE.md      results and rule provenance
+CREDITS.md             what each skill drew on
 ```
 
-Run `node scripts/check.mjs` before a release.
+Run `node scripts/check.mjs` before a release. Skills are written in general terms on purpose: no language, stack or harness tool names.
 
 ## License
 
-MIT
+MIT. Sources of ideas are credited in [CREDITS.md](CREDITS.md).
