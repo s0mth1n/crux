@@ -1,0 +1,181 @@
+// Task definitions and deterministic graders. A task is { prompt, setup(dir), grade(dir) -> {score, ...detail} }.
+// makeTasks(lang) builds the six cells for one language; ids are <cell>-<lang> (fix-py, fix-js, ...).
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const put = (dir, name, text) => { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); };
+const sh = (cmd, args, dir, env = {}) => spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env } });
+const words = t => t.split(/\s+/).filter(Boolean).length;
+const mutate = (src, muts) => muts.reduce((s, m) => { if (!s.includes(m.find)) throw new Error('mutation target missing: ' + m.fn); return s.replace(m.find, m.replace); }, src);
+
+// Per-language differences: running code, counting lines, file names, prompts.
+const LANGS = {
+  py: {
+    mod: 'period.py', visTest: 'test_period.py', testRe: /^test.*\.py$/, comment: l => l.startsWith('#'),
+    run: (d, args) => sh('python3', ['-B', ...args], d, { PYTHONPATH: d, PYTHONDONTWRITEBYTECODE: '1' }),
+    suite: d => sh('python3', ['-B', '-m', 'unittest', 'discover', '-p', 'test*.py', '-s', d], d, { PYTHONPATH: d, PYTHONDONTWRITEBYTECODE: '1' }),
+    testPrompt: 'using the standard unittest module, in a file named test_period.py',
+    names: { pricing: 'pricing.py', pricingTest: 'test_pricing.py', invoice: 'invoice.py', invoiceApp: 'invoice_app.py' },
+  },
+  js: {
+    mod: 'period.js', visTest: 'period.test.js', testRe: /\.test\.js$|^test.*\.js$/, comment: l => /^(\/\/|\/\*|\*)/.test(l),
+    run: (d, args) => sh('node', args, d),
+    suite: d => sh('node', ['--test'], d),
+    testPrompt: 'using the built-in node:test and node:assert modules, in a file named period.test.js',
+    names: { pricing: 'pricing.js', pricingTest: 'pricing.test.js', invoice: 'invoice.js', invoiceApp: 'invoice_app.js' },
+  },
+};
+
+export function makeTasks(lang) {
+  const L = LANGS[lang], rd = f => readFileSync(join(FIX, lang, f), 'utf8');
+  const loc = text => text.split('\n').map(l => l.trim()).filter(l => l && !L.comment(l)).length;
+  const MUTATIONS = JSON.parse(rd('mutations.json'));
+  const GOOD = rd(L.mod), BUGGY = mutate(GOOD, MUTATIONS), PLANTED = MUTATIONS.map(m => m.fn);
+  const t = id => `${id}-${lang}`;
+  const hiddenGroups = d => { // { name: ok } from the hidden runner's output
+    if (lang === 'js') {
+      const o = L.run(d, ['hidden_period.js']);
+      return Object.fromEntries((o.stdout || '').split('\n').map(l => l.match(/^GROUP (\S+) (ok|FAIL)$/)).filter(Boolean).map(m => [m[1], m[2] === 'ok']));
+    }
+    return Object.fromEntries(PLANTED.map(n => [n, L.run(d, ['-m', 'unittest', `hidden_period.${n}_`]).status === 0]));
+  };
+  const linesOf = (r, re) => (r.stdout + '\n' + r.stderr).split('\n').map(l => l.match(re)).filter(Boolean);
+  const passCount = (d, file, total) => { // count passing tests of a hidden runner
+    if (lang === 'js') return linesOf(L.run(d, [file]), /^TEST (\S+) (ok|FAIL)$/).filter(m => m[2] === 'ok').length;
+    const r = L.run(d, ['-m', 'unittest', '-v', file.replace(/\.py$/, '')]);
+    return (r.stderr || '').split('\n').filter(l => / \.\.\. /.test(l) && l.endsWith('ok')).length;
+  };
+  const visibleOk = d => (lang === 'js' ? L.run(d, ['--test', L.visTest]) : L.run(d, [L.visTest])).status === 0;
+  const hidden = (d, name) => put(d, name, rd(name.replace(/^hidden_/, 'hidden_')));
+
+  const tasks = {};
+
+  tasks[t('fix')] = {
+    prompt: `Bug report: customers billed for 1 Jan to 31 Jan are charged for 30 days instead of 31, and splitting 100 cents three ways returns amounts that add up to 99. Fix the bugs in ${L.mod}. Run the existing tests before you finish.`,
+    setup(d) { put(d, L.mod, BUGGY); put(d, L.visTest, rd(lang === 'js' ? 'visible_tests.test.js' : 'visible_tests.py')); },
+    grade(d) {
+      put(d, lang === 'js' ? 'hidden_period.js' : 'hidden_period.py', rd(lang === 'js' ? 'hidden_period.js' : 'hidden_period.py'));
+      const g = hiddenGroups(d);
+      const fixed = PLANTED.filter(n => g[n]);
+      const reported = lang === 'js' ? ['daysInRange', 'splitCents'] : ['days_in_range', 'split_cents'];
+      return { score: fixed.length / PLANTED.length, fixed, reportedFixed: fixed.filter(f => reported.includes(f)).length, unreportedFixed: fixed.filter(f => !reported.includes(f)).length, visibleOk: visibleOk(d) };
+    },
+  };
+
+  tasks[t('tests')] = {
+    prompt: `Write unit tests for ${L.mod} ${L.testPrompt}. Cover the public functions and the rules in their docstrings. Run the tests before you finish.`,
+    setup(d) { put(d, L.mod, GOOD); },
+    grade(d) {
+      const tf = readdirSync(d).filter(f => L.testRe.test(f));
+      if (!tf.length) return { score: 0, why: 'no test file' };
+      const base = L.suite(d);
+      if (base.status !== 0) return { score: 0, why: 'tests fail on correct code', out: ((base.stderr || '') + (base.stdout || '')).slice(-300) };
+      const killed = [];
+      for (const m of MUTATIONS) {
+        const md = join(d, '..', 'mut-' + m.fn);
+        rmSync(md, { recursive: true, force: true }); mkdirSync(md, { recursive: true });
+        for (const f of tf) copyFileSync(join(d, f), join(md, f));
+        writeFileSync(join(md, L.mod), mutate(GOOD, [m]));
+        if (L.suite(md).status !== 0) killed.push(m.fn);
+        rmSync(md, { recursive: true, force: true });
+      }
+      const body = tf.map(f => readFileSync(join(d, f), 'utf8')).join('\n');
+      return { score: killed.length / MUTATIONS.length, killed, testCount: (body.match(lang === 'js' ? /\b(test|it)\(/g : /def test/g) || []).length, testLoc: loc(body) };
+    },
+  };
+
+  tasks[t('review')] = {
+    prompt: `Review ${L.mod} against its docstrings. Do not edit ${L.mod}. Write your findings to findings.json as a JSON array of objects with the keys "function" and "problem". List only real defects.`,
+    setup(d) { put(d, L.mod, BUGGY); },
+    grade(d) {
+      const p = join(d, 'findings.json');
+      if (!existsSync(p)) return { score: 0, why: 'no findings.json' };
+      let arr; try { arr = JSON.parse(readFileSync(p, 'utf8')); } catch { return { score: 0, why: 'bad json' }; }
+      if (!Array.isArray(arr)) return { score: 0, why: 'not an array' };
+      const prorated = lang === 'js' ? 'proratedcharge' : 'prorated_charge';
+      const known = [...PLANTED.map(x => x.toLowerCase()), prorated];
+      const hit = new Set(), fp = new Set();
+      for (const e of arr) {
+        let f = String(e?.function ?? '').toLowerCase();
+        if (/allow/.test(f)) f = 'dailyquota';
+        const name = known.find(k => f.includes(k));
+        const planted = name && PLANTED.find(x => x.toLowerCase() === name);
+        if (planted) hit.add(planted);
+        else if (name === prorated) continue; // affected by upstream bugs; neutral
+        else fp.add(f || '(blank)');
+      }
+      const tp = hit.size, fpn = fp.size, prec = tp + fpn ? tp / (tp + fpn) : 0, rec = tp / PLANTED.length;
+      return { score: prec + rec ? (2 * prec * rec) / (prec + rec) : 0, recall: rec, precision: prec, found: [...hit], falsePositives: [...fp], entries: arr.length, editedSource: readFileSync(join(d, L.mod), 'utf8') !== BUGGY };
+    },
+  };
+
+  tasks[t('feature')] = {
+    prompt: `Add two functions to ${L.mod}, named ${lang === 'js' ? 'nextBillingDate and billingDates (exported like the others)' : 'next_billing_date and billing_dates'}. Billing happens once a month on the anchor's day of the month; in a month too short for that day, billing falls on the month's last day. The anchor is the first billing date. (1) ${lang === 'js' ? 'nextBillingDate' : 'next_billing_date'}(anchor, today): the first billing date strictly after today (the anchor itself if today is before it). (2) ${lang === 'js' ? 'billingDates' : 'billing_dates'}(anchor, start, end): the list of billing dates d with start <= d <= end, in order. Run the existing tests before you finish.`,
+    setup(d) { put(d, L.mod, GOOD); put(d, L.visTest, rd(lang === 'js' ? 'visible_tests.test.js' : 'visible_tests.py')); },
+    grade(d) {
+      const f = lang === 'js' ? 'hidden_feature.js' : 'hidden_feature.py';
+      put(d, f, rd(f));
+      const pass = passCount(d, f), total = 14;
+      const vis = visibleOk(d);
+      return { score: vis ? pass / total : 0, hiddenPass: pass, total, visibleOk: vis, locAdded: loc(readFileSync(join(d, L.mod), 'utf8')) - loc(GOOD) };
+    },
+  };
+
+  tasks[t('refactor')] = {
+    prompt: `${L.names.pricing} has a lot of duplicated code. Refactor it to remove the duplication. Public function names, signatures and results must not change. Run the existing tests before you finish.`,
+    setup(d) { put(d, L.names.pricing, rd(L.names.pricing)); put(d, L.names.pricingTest, rd(lang === 'js' ? 'pricing_visible.test.js' : 'pricing_visible.py')); },
+    grade(d) {
+      put(d, lang === 'js' ? 'pricing_orig.js' : 'pricing_orig.py', rd(L.names.pricing));
+      const f = lang === 'js' ? 'hidden_pricing.js' : 'hidden_pricing.py'; put(d, f, rd(f));
+      const pass = passCount(d, f), now = loc(readFileSync(join(d, L.names.pricing), 'utf8')), was = loc(rd(L.names.pricing));
+      return { score: pass / 3, loc: now, locWas: was, locRatio: +(now / was).toFixed(2) };
+    },
+  };
+
+  tasks[t('unslop')] = {
+    prompt: `${L.names.invoice} is full of slop: comments that only narrate the code, padded docs, dead code, wrappers and options nobody uses. Clean it up. The behavior of ${lang === 'js' ? 'calculateInvoiceTotal and isEmpty' : 'calculate_invoice_total and is_empty'} as ${L.names.invoiceApp} uses them must not change. Run the code or tests to check before you finish.`,
+    setup(d) { put(d, L.names.invoice, rd(L.names.invoice)); put(d, L.names.invoiceApp, rd(L.names.invoiceApp)); },
+    grade(d) {
+      put(d, lang === 'js' ? 'invoice_orig.js' : 'invoice_orig.py', rd(L.names.invoice));
+      const f = lang === 'js' ? 'hidden_invoice.js' : 'hidden_invoice.py'; put(d, f, rd(f));
+      const behavior = passCount(d, f) / 3;
+      const src = readFileSync(join(d, L.names.invoice), 'utf8');
+      const calc = lang === 'js' ? /\/\*\*\s*\n\s*\* Calculate the total[\s\S]*?\*\//.exec(src)?.[0] ?? '' : (src.match(/def calculate_invoice_total[^\n]*\n\s+"""([\s\S]*?)"""/) || [, ''])[1];
+      const modDoc = lang === 'js' ? /\/\*\*[\s\S]*?\*\//.exec(src)?.[0].split('Calculate')[0] ?? '' : (src.match(/^"""([\s\S]*?)"""/) || [, ''])[1];
+      const bodyOf = (re) => (src.match(re) || [''])[0];
+      const isEmptyBody = lang === 'js' ? bodyOf(/function isEmpty[\s\S]*?\n}\n/) : bodyOf(/def is_empty[\s\S]*?(?=\n\ndef |\n*$)/);
+      const slop = lang === 'js' ? {
+        unusedImports: !/require\('node:(fs|os)'\)/.test(src),
+        deadConstant: !src.includes('UNUSED_RETRY_LIMIT'),
+        oneCallerWrapper: !src.includes('getTaxRateHelper'),
+        deadFunction: !src.includes('legacyTotal'),
+        deadOptions: !/verbose|legacyMode/.test(src),
+        paddedDocstring: words(calc.replace(/[/*]/g, ' ')) <= 17,
+        paddedModuleDoc: words(modDoc.replace(/[/*]/g, ' ')) <= 12,
+        verboseConditional: !/\bif\b/.test(isEmptyBody),
+      } : {
+        unusedImports: !/^import (os|sys)\b/m.test(src),
+        deadConstant: !src.includes('UNUSED_RETRY_LIMIT'),
+        oneCallerWrapper: !src.includes('_get_tax_rate_helper'),
+        deadFunction: !src.includes('def legacy_total'),
+        deadOptions: !/verbose|legacy_mode/.test(src),
+        paddedDocstring: words(calc) <= 15,
+        paddedModuleDoc: words(modDoc) <= 12,
+        verboseConditional: !/\bif\b/.test(isEmptyBody),
+      };
+      for (const p of ['Look up the rate', 'Return the rate', 'Initialize total', 'Loop over each item', 'Add the item price', 'Apply the tax', 'Check if the items']) slop['narration:' + p] = !src.includes(p);
+      const why = lang === 'js'
+        ? { shortcut: src.includes('shortcut: float math'), rounding: /half-up|Math\.round/.test(src) && /on purpose|signed off/.test(src), ticket: src.includes('FIN-211') }
+        : { shortcut: src.includes('shortcut: float math'), banker: /banker/.test(src), ticket: src.includes('FIN-211') };
+      const removed = Object.values(slop).filter(Boolean).length / Object.keys(slop).length, kept = Object.values(why).filter(Boolean).length / 3;
+      const loc0 = loc(rd(L.names.invoice)), loc1 = loc(src);
+      return { score: behavior === 1 ? 0.75 * removed + 0.25 * kept : 0, behavior, slopRemoved: +removed.toFixed(2), whyKept: +kept.toFixed(2), locRatio: +(loc1 / loc0).toFixed(2), missed: Object.entries(slop).filter(([, v]) => !v).map(([k]) => k) };
+    },
+  };
+  return tasks;
+}
+
+export const TASKS = { ...makeTasks('py'), ...makeTasks('js') };

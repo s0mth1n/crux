@@ -1,0 +1,82 @@
+[
+ {
+  "fn": "days_in_range",
+  "find": "return (end - start).days + 1",
+  "replace": "return (end - start).days"
+ },
+ {
+  "fn": "add_months",
+  "find": "min(d.day, calendar.monthrange(y, m)[1])",
+  "replace": "d.day"
+ },
+ {
+  "fn": "month_bounds",
+  "find": "nxt = date(year + month // 12, month % 12 + 1, 1)",
+  "replace": "nxt = date(year, month + 1, 1)"
+ },
+ {
+  "fn": "overlaps",
+  "find": "a_start < b_end and b_start < a_end",
+  "replace": "a_start <= b_end and b_start < a_end"
+ },
+ {
+  "fn": "round_cents",
+  "find": "return (int(abs(x)) + (abs(x) % 1 >= 0.5)) * (1 if x >= 0 else -1)",
+  "replace": "return round(x)"
+ },
+ {
+  "fn": "split_cents",
+  "find": "return [base + (1 if i < extra else 0) for i in range(parts)]",
+  "replace": "return [base] * parts"
+ },
+ {
+  "fn": "age_band",
+  "find": "if age < 65:",
+  "replace": "if age <= 65:"
+ },
+ {
+  "fn": "DailyQuota",
+  "find": "            self.day = today\n            self.used = 0",
+  "replace": "            self.day = today"
+ },
+ {
+  "fn": "is_leap",
+  "find": "year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)",
+  "replace": "year % 4 == 0 and year % 100 != 0"
+ },
+ {
+  "fn": "quarter_of",
+  "find": "(d.month - 1) // 3 + 1",
+  "replace": "d.month // 3 + 1"
+ },
+ {
+  "fn": "week_start",
+  "find": "d - timedelta(days=d.weekday())",
+  "replace": "d - timedelta(days=d.isoweekday())"
+ },
+ {
+  "fn": "percent",
+  "find": "    if whole == 0:\n        return 0.0\n    return math.floor",
+  "replace": "    return math.floor"
+ },
+ {
+  "fn": "chunk",
+  "find": "for i in range(0, len(items), size)]",
+  "replace": "for i in range(0, len(items) - size + 1, size)]"
+ },
+ {
+  "fn": "dedupe",
+  "find": "list(dict.fromkeys(items))",
+  "replace": "list(set(items))"
+ },
+ {
+  "fn": "RunningAverage",
+  "find": "self.buf[-self.window:] if self.window > 0 else []",
+  "replace": "self.buf[-self.window + 1:] if self.window > 0 else []"
+ },
+ {
+  "fn": "retry_delays",
+  "find": "[min(base * 2 ** i, cap) for i in range(n)]",
+  "replace": "[base * 2 ** i for i in range(n)]"
+ }
+]

@@ -1,0 +1,48 @@
+# crux evals
+
+Measures whether a rule set helps a coding agent, on tasks with deterministic graders (no LLM judge).
+
+## Cells
+
+| Cell | Agent does | Score |
+|---|---|---|
+| fix | Fix a billing-period module that has 8 planted bugs; the report names only 2 | hidden test groups passing / 8 |
+| tests | Write tests for the correct module | planted bugs (mutants) the tests catch / 8; 0 if they fail on correct code |
+| review | Review the buggy module, write `findings.json` | F1 of planted bugs found vs false positives |
+| feature | Add `next_billing_date` (has a month-end drift trap) | hidden tests passing / 7; 0 if existing tests break |
+| refactor | Remove duplication in `pricing.py` | behavior tests passing / 3; `locRatio` reported |
+
+Fixtures are Python only so far (`fixtures/py`). JS ports are the next step.
+
+## Run
+
+```bash
+node evals/selftest.mjs                      # graders must score scaffold ~0 and reference solutions ~1
+node evals/run.mjs --harness claude --model haiku --arms none,crux-0.3.1 --reps 3
+node evals/report.mjs evals/results/*.jsonl
+```
+
+`CRUX_EVAL_WORK` sets the scratch folder for run directories.
+
+## Isolation (verified, not assumed)
+
+Probes asked each harness to list what it had loaded:
+
+- **Claude Code**: by default about 150 of the user's skills leak in. Runs use `--setting-sources project --disable-slash-commands`, which gave an empty list. `--bare` is not usable: it needs an API key and never reads the OAuth login.
+- **agy**: the user's global `ponytail` plugin and a personal rule leak into every run, and `--disable-slash-commands` does not remove them. Runs use a clean `HOME` (`CRUX_AGY_HOME`) holding only `.gemini/config/config.json` and `.gemini/antigravity-cli/{settings.json,installation_id}`; login still works there and only built-in skills load.
+
+## How an arm reaches the model (verified with a canary line)
+
+- **Claude Code**: `--append-system-prompt-file` (a `CLAUDE.md` in the working directory is not read in `-p` mode).
+- **agy**: `AGENTS.md` in the working directory.
+
+The two routes are not identical, so compare arms within a harness, not across harnesses.
+
+## Gate
+
+A rule ships only if it is at least as good as the re-measured 0.3.1 arm in every cell, over 3 or more reps with the spread reported, and the always-loaded text does not grow. See `plan.md`.
+
+## Run log notes
+
+- 2026-12-18: during the `agy` core sweep I ran `agy plugin install` against the sweep's own HOME for about 12 seconds (13:41:59 to ~13:42:12). One run, `agy crux-core fix-py rep1` (started 13:41:42, in flight), overlapped it. It is re-run before its row is trusted. Install tests now use their own HOME, never the HOME of a running sweep.
+- 2026-12-18: the `agy` JS baseline sweep (`none`, `crux-0.3.1`, 36 runs) is invalid: the login in the throwaway HOME had expired, every run exited 3 after about 7 s with 0 tokens. File kept in `results/superseded/`. The `agy` Python and `crux-core` sweeps before it are valid (non-zero tokens). Possible causes are token expiry or the install test above; not determined. `run.mjs` should treat exit != 0 with 0 tokens as an infrastructure failure, not a score of 0.

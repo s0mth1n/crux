@@ -1,0 +1,18 @@
+[
+ {"fn": "daysInRange", "find": "return Math.round((end - start) / DAY) + 1;", "replace": "return Math.round((end - start) / DAY);"},
+ {"fn": "addMonths", "find": "Math.min(d.getUTCDate(), last)", "replace": "d.getUTCDate()"},
+ {"fn": "monthBounds", "find": "month === 2 && isLeap(year) ? 29 : DAYS_IN_MONTH[month - 1]", "replace": "DAYS_IN_MONTH[month - 1]"},
+ {"fn": "overlaps", "find": "aStart < bEnd && bStart < aEnd", "replace": "aStart <= bEnd && bStart < aEnd"},
+ {"fn": "roundCents", "find": "const n = Math.floor(a) + (a % 1 >= 0.5 ? 1 : 0);\n  return x < 0 && n ? -n : n;", "replace": "return Math.round(x);"},
+ {"fn": "splitCents", "find": "return Array.from({ length: parts }, (_, i) => base + (i < extra ? 1 : 0));", "replace": "return Array(parts).fill(base);"},
+ {"fn": "ageBand", "find": "if (age < 65) return 'adult';", "replace": "if (age <= 65) return 'adult';"},
+ {"fn": "DailyQuota", "find": "this.day = today;\n      this.used = 0;", "replace": "this.day = today;"},
+ {"fn": "isLeap", "find": "year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)", "replace": "year % 4 === 0 && year % 100 !== 0"},
+ {"fn": "quarterOf", "find": "Math.floor(d.getUTCMonth() / 3) + 1", "replace": "Math.floor((d.getUTCMonth() + 1) / 3) + 1"},
+ {"fn": "weekStart", "find": "const sinceMonday = (d.getUTCDay() + 6) % 7;", "replace": "const sinceMonday = d.getUTCDay();"},
+ {"fn": "percent", "find": "  if (whole === 0) return 0;\n", "replace": ""},
+ {"fn": "chunk", "find": "for (let i = 0; i < items.length; i += size)", "replace": "for (let i = 0; i + size <= items.length; i += size)"},
+ {"fn": "dedupe", "find": "return [...new Set(items)];", "replace": "return [...new Set(items)].sort();"},
+ {"fn": "RunningAverage", "find": "this.buf.slice(-this.window)", "replace": "this.buf.slice(-this.window + 1)"},
+ {"fn": "retryDelays", "find": "Math.min(base * 2 ** i, cap)", "replace": "base * 2 ** i"}
+]
