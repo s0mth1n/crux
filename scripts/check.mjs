@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// Repo checks for crux. No dependencies. Run: node scripts/check.mjs
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = p => readFileSync(join(root, p), 'utf8');
+const errors = [];
+const fail = m => errors.push(m);
+
+// Limits. agy: name == directory, description <= 1024, read_file returns <= 800 lines / 45 KiB.
+const DESC_MAX = 1024, LINES_MAX = 800, BYTES_MAX = 45 * 1024;
+const DESC_WORDS_EACH = 50, DESC_WORDS_TOTAL = 1500; // descriptions are what sits in context for every task
+let descTotal = 0;
+const WORD_BUDGET = { crux: 705 }; // body words of the always-loaded skill; raise only with eval evidence
+
+// 1. One version everywhere.
+const manifests = ['.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json', '.cursor-plugin/plugin.json'];
+const versions = new Map(manifests.map(m => [m, JSON.parse(read(m)).version]));
+if (new Set(versions.values()).size !== 1) fail(`version mismatch: ${[...versions].map(([k, v]) => `${k}=${v}`).join(', ')}`);
+
+// 2. Marketplaces point at a real plugin root.
+for (const mp of ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json']) {
+  for (const p of JSON.parse(read(mp)).plugins) {
+    if (!existsSync(join(root, p.source, 'skills'))) fail(`${mp}: source ${p.source} has no skills/`);
+  }
+}
+
+// 3. Skills: frontmatter, size, word budget, no harness-specific tool names in the body.
+// Skills are general: no language, framework or test-runner names in the text (git and PR skills are about git by design).
+const STACK_NAMES = /\b(python|javascript|typescript|node\.?js|pytest|unittest|jest|vitest|npm|pip|cargo|golang|rustc|java|ruby|django|flask|react|try\/except|try\/catch)\b|\.(py|js|ts|rs|go|rb)\b/i;
+const TOOL_NAMES = /\b(AskUserQuestion|TodoWrite|ExitPlanMode|invoke_subagent|ask_question|update_steps|run_command|read_file|write_file|edit_file)\b/;
+for (const dir of readdirSync(join(root, 'skills'))) {
+  const rel = `skills/${dir}/SKILL.md`;
+  if (!existsSync(join(root, rel))) { fail(`${rel} missing`); continue; }
+  const text = read(rel);
+  const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!m) { fail(`${rel}: no frontmatter`); continue; }
+  const fm = Object.fromEntries(m[1].split('\n').map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x[1], x[2].replace(/^"|"$/g, '')]));
+  if (fm.name !== dir) fail(`${rel}: name "${fm.name}" must equal directory "${dir}"`);
+  if (!fm.description) fail(`${rel}: no description`);
+  else if (fm.description.length > DESC_MAX) fail(`${rel}: description is ${fm.description.length} chars, max ${DESC_MAX}`);
+  const dw = (fm.description || '').split(/\s+/).filter(Boolean).length; descTotal += dw;
+  if (dw > DESC_WORDS_EACH) fail(`${rel}: description is ${dw} words, max ${DESC_WORDS_EACH}`);
+  if (text.split('\n').length > LINES_MAX || Buffer.byteLength(text) > BYTES_MAX) fail(`${rel}: over ${LINES_MAX} lines or 45 KiB`);
+  const words = m[2].split(/\s+/).filter(Boolean).length;
+  if (WORD_BUDGET[dir] && words > WORD_BUDGET[dir]) fail(`${rel}: ${words} body words, budget ${WORD_BUDGET[dir]}`);
+  const t = m[2].match(TOOL_NAMES);
+  if (t) fail(`${rel}: names a harness tool (${t[0]}); skills must not`);
+  const sn = `${m[1]}\n${m[2]}`.match(STACK_NAMES);
+  if (sn) fail(`${rel}: names a language or stack (${sn[0]}); skills must stay general`);
+}
+
+if (descTotal > DESC_WORDS_TOTAL) fail(`skill descriptions total ${descTotal} words, max ${DESC_WORDS_TOTAL}`);
+console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL}`);
+
+// 4. The harnesses' own validators, when installed.
+const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
+for (const [cmd, args] of [['claude', ['plugin', 'validate', '.']], ['agy', ['plugin', 'validate', '.', '--strict']]]) {
+  const r = run(cmd, args);
+  if (r.error) console.log(`skip: ${cmd} not installed`);
+  else if (r.status !== 0) fail(`${cmd} ${args.join(' ')} failed:\n${r.stdout}${r.stderr}`);
+}
+
+if (errors.length) { console.error(errors.map(e => `FAIL ${e}`).join('\n')); process.exit(1); }
+console.log('ok');
