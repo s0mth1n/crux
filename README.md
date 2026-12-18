@@ -9,7 +9,7 @@ A short skill set for lean, verified engineering in any language. It combines th
 
 ## Hooks and rules
 
-- Claude Code: a `SessionStart` hook loads the core rules into every session (about 150 tokens). A `PreToolUse` guard asks before force pushes, `git reset --hard`, recursive deletes of a root or home folder, `DROP TABLE` and similar. It never blocks outright and adds no tokens unless it fires. Both are covered by `scripts/test-hooks.mjs` and were run in a live session.
+- Claude Code: a `SessionStart` hook loads the core rules into every session. Right now that is the 0.3.1 text (about 700 words, roughly 1,000 tokens); it will shrink if the shorter `crux-core` wins the gate in `plan.md`. A `PreToolUse` guard asks before force pushes, `git reset --hard`, recursive deletes of a root or home folder, `DROP TABLE` and similar. It never blocks outright and adds no tokens unless it fires. Both are covered by `scripts/test-hooks.mjs` and were run in a live session.
 - Antigravity: `rules/crux.md` is an always-on rule with the same text. It passes `agy plugin validate --strict`; it has not yet been exercised in a live agy session.
 
 ## Install
