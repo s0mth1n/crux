@@ -82,7 +82,7 @@ function run(prompt, dir, armFile, pluginDir) {
 
 async function one(arm, taskId, rep) {
   const task = TASKS[taskId];
-  const dir = mkdtempSync(join(work, `${harness}-${arm}-${taskId}-${rep}-`));
+  const dir = mkdtempSync(join(work, `${harness}-${arm.replace(/[^\w.-]/g, '_')}-${taskId}-${rep}-`));
   task.setup(dir);
   spawnSync('git', ['init', '-q'], { cwd: dir }); // some harnesses expect a repo
   // instr mode. claude: arm text via --append-system-prompt-file (CLAUDE.md is not read in -p mode; canary-verified).
