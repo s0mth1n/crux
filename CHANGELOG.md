@@ -7,6 +7,7 @@
 - Added an Antigravity always-on rule (`rules/crux.md`), generated from the core skill. Validated by `agy plugin validate --strict`; not yet exercised in a live session.
 - Added toolkit skills: unslop, plan, pr, guard, ci, conflicts, handoff, retro, verify, delegate, skill, research, grill. Their net effect and token cost are still being measured; see `plan.md`.
 - Added `scripts/check.mjs` (versions, skill limits, no tool or language names, hook tests, harness validators) and a cross-harness eval harness in `evals/`.
+- The core `crux` skill is now 110 words (was 705): smallest complete change, sweep for sibling bugs after a fix, doc-derived test expectations, a closing line. Removed `crux-fix` and `crux-tests` (covered by the core).
 - Re-measured 0.3.1 on corrected fixtures: it scores below the no-rules arm on Claude Code haiku and spends 40% more tokens, so the 0.3.1 text is being replaced by a shorter core.
 
 ## 0.3.1

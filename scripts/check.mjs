@@ -14,7 +14,7 @@ const fail = m => errors.push(m);
 const DESC_MAX = 1024, LINES_MAX = 800, BYTES_MAX = 45 * 1024;
 const DESC_WORDS_EACH = 50, DESC_WORDS_TOTAL = 1500; // descriptions are what sits in context for every task
 let descTotal = 0;
-const WORD_BUDGET = { crux: 705 }; // body words of the always-loaded skill; raise only with eval evidence
+const WORD_BUDGET = { crux: 130 }; // body words of the always-loaded skill; raise only with eval evidence
 
 // 1. One version everywhere.
 const manifests = ['.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json', '.cursor-plugin/plugin.json'];

@@ -12,7 +12,7 @@ import { TASKS } from './tasks.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const harness = arg('harness', 'claude'), model = arg('model', harness === 'claude' ? 'haiku' : 'gemini-4-hydrogen-low');
-const arms = arg('arms', 'none').split(','), tasks = arg('tasks', Object.keys(TASKS).filter(k => !k.startsWith('trigger-')).join(',')).split(',');
+const arms = arg('arms', 'none').split(','), tasks = arg('tasks', Object.keys(TASKS).filter(k => !k.startsWith('trigger-') && !k.startsWith('creative-')).join(',')).split(',');
 const reps = +arg('reps', 1), conc = +arg('j', 1), timeoutS = +arg('timeout', 600);
 const mode = arg('mode', 'instr'); // instr: arm text as always-on instructions. skills: arm is a skills folder installed as real skills.
 const work = process.env.CRUX_EVAL_WORK || join(tmpdir(), 'crux-eval');
