@@ -194,8 +194,16 @@ check('loop: a corrupt state file starts over and still nudges on the third fail
 writeFileSync(stateOf('-e'), JSON.stringify(Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`cmd ${'x'.repeat(i % 50)}${i}\u0000err`, 1]))));
 fail('make test', E, sid + '-e');
 const kept = JSON.parse(readFileSync(stateOf('-e'), 'utf8'));
-check('loop: the state file keeps a bounded number of recent signatures', Object.keys(kept).length <= 200 && Object.keys(kept).some(k => k.startsWith('make test')));
-for (const suffix of ['', '-b', '-c', '-d', '-e']) { const f = stateOf(suffix); if (ex(f)) unlinkSync(f); }
+check('loop: the state file keeps a bounded number of recent signatures', Object.keys(kept).length <= 200 && Object.keys(kept).some(k => k.includes('boom at line')));
+// The key is the error, not the command: a retry with a changed flag or file is still the same loop.
+const f1 = fail('npm test -- --grep a', "Exit code 1\n> run\nError: Cannot find module '/home/u/app/src/a.js' at line 12", sid + '-f');
+const f2 = fail('npm test -- --grep b --bail', "Exit code 1\nError: Cannot find module '/tmp/build/lib/b.js' at line 40", sid + '-f');
+const f3 = fail('node ./scripts/run.js', "Exit code 2\nnoise\nError: Cannot find module 'C:\\proj\\c.js' at line 7", sid + '-f');
+check('loop: three different commands with the same error (paths and line numbers aside) nudge on the third', out(f1) === '' && out(f2) === '' && /failed 3 times/.test(out(f3)));
+const g = ['Error: ENOENT: no such file', 'TypeError: x is not a function', 'fatal: not a git repository'].map((e, i) => fail(`cmd ${i}`, `Exit code 1\n${e}`, sid + '-g'));
+check('loop: three different errors do not nudge', g.every(r => out(r) === ''));
+check('loop: hex ids are normalized away', (() => { const h = ['deadbeef1', '0xABC123', 'a1b2c3d4e5'].map(id => fail('git show', `Exit code 128\nfatal: bad object ${id}`, sid + '-h')); return /failed 3 times/.test(out(h[2])); })());
+for (const suffix of ['', '-b', '-c', '-d', '-e', '-f', '-g', '-h']) { const f = stateOf(suffix); if (ex(f)) unlinkSync(f); }
 
 console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${checks} checks)`);
 process.exit(bad ? 1 : 0);

@@ -121,7 +121,7 @@ A later review against its source, https://github.com/kenryu42/cc-safety-net (MI
 
 ## TokenEconomizer
 
-https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no code or text copied. The loop nudge hook follows its failure-loop guard (a counter of repeated failures, one redirect, never a stop), without the judge model. The repository-facts line in `crux:orient` follows its micro-skills (keep facts that took a failed attempt to learn). The README tip on unused tools follows its tool pruning. The `crux:verify` line on piped output follows its note in `docs/PLUGIN.md` that a shell result carries no exit code of its own. Their reported gains come from a learning runtime that crux does not include.
+https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no code or text copied. The loop nudge hook follows its failure-loop guard (a counter of repeated failures, one redirect, never a stop), without the judge model. Its key, the first error line with numbers, hex ids and paths normalized, follows `_failure_sig` in `tokeneconomizer/loopguard/state.py`. The repository-facts line in `crux:orient` follows its micro-skills (keep facts that took a failed attempt to learn). The README tip on unused tools follows its tool pruning. The `crux:verify` line on piped output follows its note in `docs/PLUGIN.md` that a shell result carries no exit code of its own. Their reported gains come from a learning runtime that crux does not include.
 
 ## dyl-stack
 
