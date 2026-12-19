@@ -8,6 +8,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/check.mjs
+      - name: install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@latest
+      - name: claude plugin validate (marketplace + plugin, strict)
+        run: |
+          claude --version
+          claude plugin validate . --strict
+        env:
+          DISABLE_AUTOUPDATER: '1'
       - name: grader self-test
         run: node evals/selftest.mjs
         env:
