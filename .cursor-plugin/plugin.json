@@ -1,7 +1,7 @@
 {
   "name": "crux",
   "displayName": "crux",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "A small always-on core method for lean, verified coding (smallest complete change, sweep for sibling bugs, doc-derived tests, a plain report of what was run), 22 on-demand engineering skills, and Claude Code hooks that ask before destructive commands and break retry loops.",
   "author": {
     "name": "s0mth1n"
