@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { TASKS } from './tasks.mjs';
 
 const ids = Object.keys(TASKS);
-const ENGINEERING = ids.filter(k => !k.startsWith('trigger-') && !k.startsWith('creative-')); // run.mjs's default list
+const ENGINEERING = ids.filter(k => !k.startsWith('trigger-') && !k.startsWith('creative-') && !k.startsWith('gen-')); // run.mjs's default list
 const NEAR = ids.filter(k => /^trigger-.*-near$/.test(k));
 const GUARD_VERIFY = ['trigger-guard', 'trigger-verify', 'trigger-guard-2', 'trigger-verify-2', 'trigger-none-feature', 'trigger-none-rename', 'trigger-none-commit'];
 const HARD = ['review2-py', 'review2-js', 'feature2-py', 'feature2-js'];
