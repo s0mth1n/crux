@@ -26,15 +26,15 @@ Install each agent one way only. If you install the plugin and also copy the fol
 | What agents tend to do | What crux does about it |
 |---|---|
 | Fix only the reported bug and miss its siblings in the same file | Core: after the fix, check every other function in the touched file against its docs |
-| Write tests that just echo the code | Core: expected values come from the docs, both sides of every boundary; doc/code mismatches get reported, not baked in. `crux-tdd` for new work |
-| Bloated diffs: unrequested options, wrappers, "for later" code, narrating comments | Core: smallest complete change. `crux-unslop` to clean up a diff or a doc |
+| Write tests that just echo the code | Core: expected values come from the docs, both sides of every boundary; doc/code mismatches get reported, not baked in. `crux:tdd` for new work |
+| Bloated diffs: unrequested options, wrappers, "for later" code, narrating comments | Core: smallest complete change. `crux:unslop` to clean up a diff or a doc |
 | Pad replies with greetings, thanks and a restated request | Core: end with a short report and nothing else |
-| Say "done" without running anything | Core: the report says what was run and what was not. `crux-verify` checks a claim by running it |
-| Force-push, hard reset or wipe work | Guard hook asks you first. `crux-guard` for the same habit in any agent |
+| Say "done" without running anything | Core: the report says what was run and what was not. `crux:verify` checks a claim by running it |
+| Force-push, hard reset or wipe work | Guard hook asks you first. `crux:guard` for the same habit in any agent |
 | Retry the same failing command over and over | Loop nudge hook, after three identical failures |
-| Lose the thread between sessions | `crux-handoff` writes a note a fresh session can pick up |
-| Reviews full of nits and findings nobody checked | `crux-review`: two passes, every finding traced to a line |
-| Guess-and-check on a hard bug | `crux-debug`: a failing loop first, root cause before the fix |
+| Lose the thread between sessions | `crux:handoff` writes a note a fresh session can pick up |
+| Reviews full of nits and findings nobody checked | `crux:review`: two passes, every finding traced to a line |
+| Guess-and-check on a hard bug | `crux:debug`: a failing loop first, root cause before the fix |
 
 ## Using it
 
@@ -43,30 +43,30 @@ The core is on by itself; you don't call it. The skills fire when your request m
 | Skill | Ask something like | Slash form |
 |---|---|---|
 | `crux` (core) | any coding task | `/crux:crux` |
-| `crux-review` | "Review my branch before I open the PR" | `/crux:crux-review` |
-| `crux-security` | "Do a security review of the new login endpoint" | `/crux:crux-security` |
-| `crux-debug` | "This test fails about one run in ten, find out why" | `/crux:crux-debug` |
-| `crux-verify` | "Did that change actually make the import faster?" | `/crux:crux-verify` |
-| `crux-unslop` | "Tighten this diff up, cut the filler comments" | `/crux:crux-unslop` |
-| `crux-plan` | "Plan out the CSV export, then do it step by step" | `/crux:crux-plan` |
-| `crux-orient` | "I just cloned this repo, map it out before we change anything" | `/crux:crux-orient` |
-| `crux-research` | "How does the OAuth device flow actually work? Use primary sources" | `/crux:crux-research` |
-| `crux-tdd` | "Build the rate limiter test-first" | `/crux:crux-tdd` |
-| `crux-migrate` | "Rename getUser to fetchUser everywhere without breaking the build" | `/crux:crux-migrate` |
-| `crux-pr` | "Open a PR for this with clean commits" | `/crux:crux-pr` |
-| `crux-ci` | "CI is red on my PR, get it green" | `/crux:crux-ci` |
-| `crux-conflicts` | "The rebase stopped on conflicts, sort them out" | `/crux:crux-conflicts` |
-| `crux-guard` | "Be careful, this is the shared release branch" | `/crux:crux-guard` |
-| `crux-delegate` | "Split these four independent fixes across subagents" | `/crux:crux-delegate` |
-| `crux-handoff` | "I'm running out of context, write a handoff note" | `/crux:crux-handoff` |
-| `crux-creative` | "Name this CLI, and not something generic" | `/crux:crux-creative` |
-| `crux-design` | typed-only: shape a change before coding | `/crux:crux-design` |
-| `crux-spec` | typed-only: an idea into a spec with acceptance criteria | `/crux:crux-spec` |
-| `crux-stretch` | typed-only: a modest ask into a bold, checkable one | `/crux:crux-stretch` |
-| `crux-grill` | typed-only: be questioned until decisions are settled | `/crux:crux-grill` |
-| `crux-skill` | typed-only: write or fix an agent skill | `/crux:crux-skill` |
+| `review` | "Review my branch before I open the PR" | `/crux:review` |
+| `security` | "Do a security review of the new login endpoint" | `/crux:security` |
+| `debug` | "This test fails about one run in ten, find out why" | `/crux:debug` |
+| `verify` | "Did that change actually make the import faster?" | `/crux:verify` |
+| `unslop` | "Tighten this diff up, cut the filler comments" | `/crux:unslop` |
+| `plan` | "Plan out the CSV export, then do it step by step" | `/crux:plan` |
+| `orient` | "I just cloned this repo, map it out before we change anything" | `/crux:orient` |
+| `research` | "How does the OAuth device flow actually work? Use primary sources" | `/crux:research` |
+| `tdd` | "Build the rate limiter test-first" | `/crux:tdd` |
+| `migrate` | "Rename getUser to fetchUser everywhere without breaking the build" | `/crux:migrate` |
+| `pr` | "Open a PR for this with clean commits" | `/crux:pr` |
+| `ci` | "CI is red on my PR, get it green" | `/crux:ci` |
+| `conflicts` | "The rebase stopped on conflicts, sort them out" | `/crux:conflicts` |
+| `guard` | "Be careful, this is the shared release branch" | `/crux:guard` |
+| `delegate` | "Split these four independent fixes across subagents" | `/crux:delegate` |
+| `handoff` | "I'm running out of context, write a handoff note" | `/crux:handoff` |
+| `creative` | "Name this CLI, and not something generic" | `/crux:creative` |
+| `design` | typed-only: shape a change before coding | `/crux:design` |
+| `spec` | typed-only: an idea into a spec with acceptance criteria | `/crux:spec` |
+| `stretch` | typed-only: a modest ask into a bold, checkable one | `/crux:stretch` |
+| `grill` | typed-only: be questioned until decisions are settled | `/crux:grill` |
+| `skill` | typed-only: write or fix an agent skill | `/crux:skill` |
 
-You can add context after the slash command, for example `/crux:crux-design the cache layer for the API client`. Skill folders copied into another agent's skills directory are called by their folder name, without the `crux:` prefix.
+You can add context after the slash command, for example `/crux:design the cache layer for the API client`. Skill folders copied into another agent's skills directory are called by their folder name, without the `crux:` prefix; if that agent already has a skill with the same name (say, `review`), rename the folder and its `name:` line, for example to `crux-review`.
 
 ## Hooks (Claude Code only)
 
@@ -78,7 +78,7 @@ You can add context after the slash command, for example `/crux:crux-design the 
 
 ## When something goes wrong
 
-- **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and in the last trigger measurement Sonnet missed `crux-guard` every time and `crux-verify` half the time. Type the slash command; that always works.
+- **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and in the last trigger measurement Sonnet missed `crux:guard` every time and `crux:verify` half the time. Type the slash command; that always works.
 - **You want the core off.** Set `CRUX_CORE=0` as above. The skills and the other hooks stay.
 - **You want it all gone.** Run `/plugin` and uninstall crux from the Installed tab, or from your shell run `claude plugin uninstall crux@s0mth1n-plugins`. `claude plugin disable crux@s0mth1n-plugins` turns it off without removing it.
 

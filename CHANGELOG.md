@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Skills drop the `crux-` prefix (`crux-review` is now `review`). Claude Code already namespaces plugin skills, so the slash form was `/crux:crux-review`; it is now `/crux:review`. The core skill stays `crux`. If you copied skill folders into another agent by hand, copy them again, and rename any that clash with a skill you already have.
+- Eval graders: refactor is scored by behavior times duplication removed (old rows re-scored with `evals/rescore.mjs`), and a tests suite that fails only where the reference code disagrees with its own docs is graded against the doc-true code.
+- The guard hook covers more ways to lose work and looks inside `sudo`, `env`, `xargs`, `bash -c` and heredocs; the core rules also load in forked sessions.
+- The `guard` and `verify` descriptions name the situations they cover, so plain requests match them.
+- README rewritten around install, what it fixes, example prompts and troubleshooting.
+
 ## 0.4.0
 
 - Repository root is now the plugin (was `crux/`). Manifests for Claude Code, Antigravity and Cursor.
