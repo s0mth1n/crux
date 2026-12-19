@@ -97,6 +97,10 @@ function parse(src) {
 
 // Wrappers that run the rest of their arguments as a command, with the short flags that take a value.
 const WRAPPERS = { sudo: 'ugpChDRT', doas: 'uC', env: 'uCS', nice: 'n', ionice: 'cnp', timeout: 'sk', xargs: 'IinPLsdEa', nohup: '', time: '', exec: 'a', command: '', stdbuf: 'ioe' };
+// Long options that take their value as the next word (`sudo --user root`); the `--user=root` form is one word already.
+const LONG_VALUED = new Set(['--user', '--group', '--host', '--prompt', '--chdir', '--role', '--type', '--close-from', '--other-user', '--chroot', '--unset',
+  '--split-string', '--adjustment', '--signal', '--kill-after', '--class', '--classdata', '--pid', '--arg-file', '--delimiter', '--max-args', '--max-procs',
+  '--max-chars', '--process-slot-var', '--input', '--output', '--error']);
 const RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!']);
 function unwrap(argv) {
   let a = argv, xargs = false;
@@ -108,7 +112,7 @@ function unwrap(argv) {
     let i = 1;
     while (i < a.length && a[i].startsWith('-')) {
       if (a[i] === '--') { i++; break; }
-      i += /^-[a-zA-Z]+$/.test(a[i]) && takes.includes(a[i].at(-1)) ? 2 : 1; // -u root, and -iu root
+      i += (/^-[a-zA-Z]+$/.test(a[i]) && takes.includes(a[i].at(-1))) || LONG_VALUED.has(a[i]) ? 2 : 1; // -u root, -iu root, --user root
     }
     if (w === 'timeout') i++; // the duration
     a = a.slice(i);
@@ -146,25 +150,29 @@ const short = (words, ch) => words.some(t => /^-[a-zA-Z]+$/.test(t) && t.include
 const dryRun = words => has(words, '--dry-run', '--no-act') || short(words, 'n');
 
 // Global options that take a value, so `git -C dir push` or `kubectl -n prod delete` finds the subcommand.
-const GLOBAL = { git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace'], docker: ['-H', '--host', '--context', '-c', '--config', '-l', '--log-level'], kubectl: ['-n', '--namespace', '--context', '--kubeconfig', '--cluster', '--user', '-s', '--server'] };
-function context(argv, xargs) {
+const GLOBAL = { git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace'], docker: ['-H', '--host', '--context', '-c', '--config', '-l', '--log-level'], kubectl: ['-n', '--namespace', '--context', '--kubeconfig', '--cluster', '--user', '-s', '--server'],
+  aws: ['--profile', '--region', '--endpoint-url', '--output', '--query'], gsutil: ['-o', '-h', '-u'], gcloud: ['--project', '--account', '--configuration'] };
+function context(argv, xargs, cwd) {
   const name = base(argv[0]), args = argv.slice(1), valued = GLOBAL[name] ?? [];
   let i = 0;
   while (i < args.length && args[i].startsWith('-')) i += valued.includes(args[i]) ? 2 : 1;
-  return { name, args, sub: args[i], rest: args.slice(i + 1), xargs };
+  return { name, args, sub: args[i], rest: args.slice(i + 1), xargs, cwd };
 }
 const git = (c, sub) => c.name === 'git' && c.sub === sub;
 
 // rm with a recursive flag whose target is a root (or a Windows drive), a top-level system folder, a home folder, the current
 // folder, a bare glob, .git, or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty);
-// or a recursive rm fed by xargs, whose targets are not known until it runs.
+// or a recursive rm fed by xargs or find -exec, whose targets are not known until it runs. After `cd /` (or another absolute
+// folder) a relative target is read from there, so `cd / && rm -rf usr` is /usr; `cd build && rm -rf dist` stays relative.
 const BARE_VAR = /^\$\{?\w+\}?\/?\*?$/;
 const BROAD = new Set(['/', '/*', '~', '~/', '~/*', '$HOME', '$HOME/', '$HOME/*', '*', '.', './', './*', '..', '../', '.git', '.git/', './.git', '$(pwd)', '$(pwd)/']);
 function dangerousRm(c) {
   if (c.name !== 'rm' || !(c.args.some(t => /^-[a-zA-Z]*[rR]/.test(t)) || has(c.args, '--recursive'))) return false;
   if (c.xargs) return true;
-  return c.args.map(t => t.replace(/^(\.\/)+(?=.)/, '').replace(/(.)\/+$/, '$1')) // ./.git/ is .git, // is /
-    .some(t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+$/.test(t) || /^\/(home|Users)\/[^/*]+$/.test(t) || /^[A-Za-z]:[\\/]*$/.test(t));
+  const tidy = t => t.replace(/^(\.\/)+(?=.)/, '').replace(/(.)\/+$/, '$1'); // ./.git/ is .git, // is /
+  const broad = t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+$/.test(t) || /^\/(home|Users)\/[^/*]+$/.test(t) || /^[A-Za-z]:[\\/]*$/.test(t);
+  return c.args.map(tidy).some(broad)
+    || (c.cwd != null && c.args.some(t => !/^[-/~$]/.test(t) && broad(tidy(c.cwd.replace(/\/+$/, '') + '/' + tidy(t)))));
 }
 
 // git checkout/restore/switch forms that overwrite uncommitted changes in the working tree.
@@ -201,30 +209,53 @@ const RULES = [
   [c => (c.name === 'docker' && ((c.sub === 'system' && c.rest[0] === 'prune') || (c.sub === 'volume' && ['rm', 'prune'].includes(c.rest[0])) || (c.sub === 'compose' && c.rest.includes('down') && has(c.rest, '-v', '--volumes'))))
     || (c.name === 'docker-compose' && c.sub === 'down' && has(c.rest, '-v', '--volumes')), 'this deletes Docker volumes or other Docker data'],
   [c => c.name === 'kubectl' && c.sub === 'delete' && (c.rest.some(t => /^(ns|namespaces?)(\/|$)/.test(t)) || has(c.rest, '--all', '--all-namespaces', '-A')), 'this deletes a whole namespace or every matching resource'],
+  [c => (/^drop(db|user)$/.test(c.name) && !has(c.args, '--help', '--version', '-V', '-?')) || (c.name === 'mysqladmin' && c.args.includes('drop'))
+    || (c.name === 'redis-cli' && c.args.some(t => /^flush(all|db)$/i.test(t))), 'this drops a database or user, or deletes every key'],
+  [c => (c.name === 'aws' && c.sub === 's3' && ((c.rest[0] === 'rm' && has(c.rest, '--recursive')) || (c.rest[0] === 'rb' && has(c.rest, '--force'))))
+    || (c.name === 'gsutil' && c.sub === 'rm' && (short(c.rest, 'r') || short(c.rest, 'R') || has(c.rest, '--recursive')))
+    || (c.name === 'gcloud' && ((c.sub === 'storage' && c.rest[0] === 'rm' && (short(c.rest, 'r') || has(c.rest, '--recursive'))) || (c.sub === 'projects' && c.rest[0] === 'delete')))
+    || (c.name === 'az' && c.sub === 'group' && c.rest[0] === 'delete') || (c.name === 'heroku' && c.sub === 'apps:destroy'), 'this deletes a cloud bucket, project, resource group or app'],
+  [c => c.name === 'npm' && c.sub === 'unpublish' && !dryRun(c.rest), 'npm unpublish removes a published package version for everyone'],
   [c => /^(terraform|tofu|terragrunt)$/.test(c.name) && (c.sub === 'destroy' || (c.sub === 'apply' && has(c.rest, '-destroy', '--destroy'))), 'terraform destroy tears down real infrastructure'],
 ];
 
-// The reason to ask about this shell text, or null.
-function check(src, depth = 0) {
-  if (depth > 4) return null;
+// The reason to ask about this shell text, or null. `fed` means the text runs once per input line or match
+// (`xargs sh -c '...'`, `find -exec sh -c '...'`), so its paths are not known until it runs.
+const MAX_DEPTH = 8;
+function check(src, depth = 0, fed = false) {
+  if (depth > MAX_DEPTH) return 'this command nests shells too deeply to check';
   const { cmds, nested } = parse(src);
+  let cwd = null; // where an earlier `cd` went, when that is an absolute or home path
   for (let k = 0; k < cmds.length; k++) {
     const { argv, xargs } = unwrap(cmds[k].argv);
     if (!argv.length) continue;
     const name = base(argv[0]);
+    if (name === 'cd') {
+      const d = argv.slice(1).find(t => t === '-' || !t.startsWith('-')) ?? '~';
+      cwd = /^([/~]|\$HOME\b)/.test(d) ? d : cwd != null && cwd.length < 1024 && !/^[-$]/.test(d) ? cwd + '/' + d : null;
+      continue;
+    }
     if (SHELLS.has(name) || ['eval', 'source', '.'].includes(name)) {
       if (argv.slice(1).some(t => /([$<]\(|`)\s*(curl|wget)\b/.test(t))) return DOWNLOAD_TO_SHELL;
       const code = name === 'eval' ? argv.slice(1).join(' ') : SHELLS.has(name) ? shellArg(argv) ?? (runsStdin(argv) ? cmds[k].heredoc : '') : '';
-      const why = code && check(code, depth + 1);
+      const why = code && check(code, depth + 1, fed || xargs);
       if (why) return why;
     }
+    if (name === 'find') for (let i = 1; i < argv.length; i++) { // find -exec sh -c '...' runs the script once per match
+      if (!/^-(exec|execdir|ok|okdir)$/.test(argv[i])) continue;
+      let end = i + 1;
+      while (end < argv.length && argv[end] !== ';' && argv[end] !== '+') end++;
+      const sub = unwrap(argv.slice(i + 1, end)).argv, script = SHELLS.has(base(sub[0])) && shellArg(sub), why = script && check(script, depth + 1, true);
+      if (why) return why;
+      i = end;
+    }
     if (cmds[k].op === '|' && (name === 'curl' || name === 'wget') && cmds[k + 1] && runsStdin(unwrap(cmds[k + 1].argv).argv)) return DOWNLOAD_TO_SHELL;
-    const c = context(argv, xargs);
+    const c = context(argv, xargs || fed, cwd);
     for (const [test, why] of RULES) if (test(c)) return why;
   }
   // SQL is checked on the raw text (it may sit in -c, a heredoc or a pipe), but only when a SQL client runs.
   if (cmds.some(c => SQL_CLIENTS.test(base(unwrap(c.argv).argv[0]))) && /\bdrop\s+(table|database|schema)\b|\btruncate\s+(table\s+)?["`\w]|\.drop(Database)?\s*\(\s*\)/i.test(src)) return 'this destroys data';
-  for (const code of nested) { const why = check(code, depth + 1); if (why) return why; }
+  for (const code of nested) { const why = check(code, depth + 1, fed); if (why) return why; }
   return null;
 }
 
