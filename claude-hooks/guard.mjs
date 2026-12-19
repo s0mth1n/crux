@@ -4,13 +4,18 @@
 // How it reads a command: the text is split into simple commands (quote-aware), wrappers such as sudo, env,
 // xargs, `bash -c "..."`, eval and $( ) are opened up, and each rule looks at one command's words. Quoted
 // text stays a single argument, so `grep "rm -rf" .` or `git commit -m "drop table"` is data, not a command.
-// Coverage ideas from CC Safety Net's blocked-command list (see CREDITS.md); no code taken.
+// Interpreter one-liners (python -c, perl -e, node -e) are read for the shell commands they run and the folders they
+// delete; `docker exec` and `kubectl exec` commands are checked as if run here. Recursive deletes also ask on nested
+// system folders (/etc/nginx) and top-level home folders (~/Documents), except inside the hook input's cwd.
+// Coverage ideas from CC Safety Net (see CREDITS.md); no code taken.
 import { readFileSync } from 'node:fs';
 
 const base = w => String(w ?? '').replace(/^.*\//, '');
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const SQL_CLIENTS = /^(psql|mysql|mariadb|sqlite3|sqlcmd|duckdb|clickhouse(-client)?|cockroach|mongosh)$/;
 const DOWNLOAD_TO_SHELL = 'this runs a downloaded script without reading it first';
+const INTERPRETERS = /^(python[\d.]*|pypy3?|perl|ruby|node(js)?|bun)$/;
+let BASE = null; // the hook input's cwd: where relative paths start, and where deletes of system or home subfolders are fine
 
 // --- reading the command -------------------------------------------------------------------------------
 
@@ -96,11 +101,11 @@ function parse(src) {
 }
 
 // Wrappers that run the rest of their arguments as a command, with the short flags that take a value.
-const WRAPPERS = { sudo: 'ugpChDRT', doas: 'uC', env: 'uCS', nice: 'n', ionice: 'cnp', timeout: 'sk', xargs: 'IinPLsdEa', nohup: '', time: '', exec: 'a', command: '', stdbuf: 'ioe' };
+const WRAPPERS = { sudo: 'ugpChDRT', doas: 'uC', env: 'uCS', nice: 'n', ionice: 'cnp', timeout: 'sk', xargs: 'IinPLsdEa', parallel: 'jadEISnNLs', nohup: '', time: '', exec: 'a', command: '', stdbuf: 'ioe' };
 // Long options that take their value as the next word (`sudo --user root`); the `--user=root` form is one word already.
 const LONG_VALUED = new Set(['--user', '--group', '--host', '--prompt', '--chdir', '--role', '--type', '--close-from', '--other-user', '--chroot', '--unset',
   '--split-string', '--adjustment', '--signal', '--kill-after', '--class', '--classdata', '--pid', '--arg-file', '--delimiter', '--max-args', '--max-procs',
-  '--max-chars', '--process-slot-var', '--input', '--output', '--error']);
+  '--max-chars', '--process-slot-var', '--input', '--output', '--error', '--jobs', '--sshlogin', '--colsep', '--joblog']);
 const RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!']);
 function unwrap(argv) {
   let a = argv, xargs = false;
@@ -108,7 +113,7 @@ function unwrap(argv) {
     while (a.length && (/^[A-Za-z_]\w*=/.test(a[0]) || RESERVED.has(a[0]))) a = a.slice(1); // VAR=value cmd, then/do/! cmd
     const w = base(a[0]), takes = WRAPPERS[w];
     if (takes === undefined) break;
-    if (w === 'xargs') xargs = true;
+    if (w === 'xargs' || w === 'parallel') xargs = true; // both run the command once per input line
     let i = 1;
     while (i < a.length && a[i].startsWith('-')) {
       if (a[i] === '--') { i++; break; }
@@ -143,6 +148,109 @@ function runsStdin(argv) {
   return true;
 }
 
+// The program an interpreter runs from -c / -e / --eval, or from a heredoc on stdin; null for a script file.
+function inlineCode(argv, heredoc) {
+  const name = base(argv[0]), flag = /^py/.test(name) ? /^-[a-zA-Z]*c$/ : name.startsWith('node') ? /^-[a-zA-Z]*[ep]$|^--(eval|print)$/ : /^-[a-zA-Z]*[eE]$|^--eval$/;
+  for (let i = 1; i < argv.length; i++) {
+    if (flag.test(argv[i])) return argv[i + 1] ?? '';
+    const m = /^--(eval|print)=([^]*)$/.exec(argv[i]);
+    if (m) return m[2];
+    if (!argv[i].startsWith('-')) return null;
+  }
+  return runsStdin(argv) ? heredoc : null;
+}
+
+// The arguments of a call whose '(' ends just before i: every string literal in them, and the text of the first one.
+// Reads at most 4 KB, so a pathological program cannot make this slow.
+const LITERAL = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+function callArgs(code, i) {
+  const start = i, end = Math.min(code.length, i + 4096), lits = [];
+  let depth = 1, first = null;
+  for (; i < end; i++) {
+    const ch = code[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      let j = i + 1, s = '';
+      while (j < end && code[j] !== ch) { if (code[j] === '\\') j++; s += code[j++] ?? ''; }
+      lits.push(s); i = j;
+    } else if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch) && --depth === 0) break;
+    else if (ch === ',' && depth === 1 && first === null) first = code.slice(start, i);
+  }
+  return { lits, first: first ?? code.slice(start, i) };
+}
+
+// Calls that hand a string to the shell or run a program, and calls that delete a folder tree.
+const RUNS = /\b(system|popen|spawn(Sync)?|exec(Sync|FileSync|File|[lv]p?e?)?|check_output|check_call|call|run|Popen|getoutput|getstatusoutput)\s*\(/g;
+const DELETES = /(\b(rmtree|rmSync|rmdirSync|rm_rf|rm_r|remove_tree|rimraf(\.sync)?|removedirs)|\.rmdir|\.rm)\s*\(/g;
+const HOME_EXPR = /expanduser|homedir|Path\.home|Dir\.home|\b(HOME|USERPROFILE)\b/;
+// The reason to ask about an interpreter one-liner: a command it runs (`os.system('rm -rf ~')`) is checked like any other,
+// and a tree delete of a literal or home path (`shutil.rmtree('/')`, `fs.rmSync(process.env.HOME)`) is checked as `rm -rf <path>`.
+function checkCode(code, depth, fed) {
+  let n = 0;
+  for (const m of code.matchAll(RUNS)) {
+    if (++n > 64) break;
+    const { lits } = callArgs(code, m.index + m[0].length), why = lits.length && check(lits.join(' '), depth + 1, fed);
+    if (why) return why;
+  }
+  for (const m of code.matchAll(DELETES)) {
+    if (++n > 128) break;
+    const { first } = callArgs(code, m.index + m[0].length), home = HOME_EXPR.test(first);
+    const parts = [...first.matchAll(LITERAL)].map(l => l[2]).filter(t => !(home && /^(HOME|USERPROFILE)$/.test(t))).map(t => home ? t.replace(/^~\/?/, '') : t).filter(Boolean);
+    const target = (home ? ['~', ...parts] : parts).join('/').replace(/'/g, '');
+    const why = target && check(`rm -rf '${target}'`, depth + 1, fed);
+    if (why) return why;
+  }
+  return null;
+}
+
+// Files a curl or wget command saves: -o/-O FILE, the URL's own name (curl -O, wget with no -O), or a `> FILE` redirect.
+function savedFiles(name, argv, redirected) {
+  const out = [...redirected], url = argv.find(t => /^(https?|ftp):\/\//.test(t));
+  let named = false;
+  for (let i = 1; i < argv.length; i++) {
+    const t = argv[i], m = name === 'curl' ? /^(?:-[a-zA-Z]*o|--output=)([^]+)$/.exec(t) : /^(?:-[a-zA-Z]*O|--output-document=)([^]+)$/.exec(t);
+    if (name === 'curl' ? /^-[a-zA-Z]*o$/.test(t) || t === '--output' : /^-[a-zA-Z]*O$/.test(t) || t === '--output-document') { out.push(argv[++i] ?? ''); named = true; }
+    else if (m) { out.push(m[1]); named = true; }
+  }
+  if (url && (name === 'wget' ? !named : short(argv.slice(1), 'O') || argv.includes('--remote-name'))) out.push(url.replace(/[?#].*$/, ''));
+  return out.filter(f => f && f !== '-' && f !== '/dev/null').map(base);
+}
+
+// The script file a shell or interpreter runs (`bash i.sh`, `python3 i.py`, `. i.sh`, `./i.sh`), or null.
+function scriptFile(argv) {
+  const name = base(argv[0]);
+  if (name === 'source' || name === '.') return argv[1] ?? null;
+  if (SHELLS.has(name) || INTERPRETERS.test(name)) {
+    if (SHELLS.has(name) ? shellArg(argv) !== null : inlineCode(argv, '') !== null) return null;
+    return argv.slice(1).find(t => !t.startsWith('-')) ?? null;
+  }
+  return argv[0].includes('/') ? argv[0] : null;
+}
+
+// Targets of the output redirects in a command's words (`> f`, `>>f`, `2> f`, `&> f`); `2>&1` is not one.
+function redirects(raw) {
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const m = /^(\d*|&)>>?([^]*)$/.exec(raw[i]);
+    if (m && !m[2].startsWith('&')) out.push(m[2] || raw[++i] || '');
+  }
+  return out;
+}
+
+// The command that `docker exec`, `podman exec`, `docker compose exec` or `kubectl exec ... --` runs in a container, or null.
+const EXEC_VALUED = new Set(['-e', '-u', '-w', '--env', '--env-file', '--user', '--workdir', '--detach-keys', '--index']);
+function execInner(c) {
+  if (c.name === 'kubectl') { const d = c.rest.indexOf('--'); return c.sub === 'exec' && d >= 0 ? c.rest.slice(d + 1) : null; }
+  const compose = c.name === 'docker-compose' || ((c.name === 'docker' || c.name === 'podman') && c.sub === 'compose');
+  let r = (c.name === 'docker' || c.name === 'podman') && c.sub === 'exec' ? c.rest : compose ? (c.name === 'docker-compose' ? [c.sub, ...c.rest] : c.rest) : null;
+  if (compose) { const k = r.indexOf('exec'); r = k >= 0 ? r.slice(k + 1) : null; }
+  if (!r) return null;
+  let i = 0;
+  while (i < r.length && r[i].startsWith('-')) i += EXEC_VALUED.has(r[i]) ? 2 : 1;
+  return r.slice(i + 1); // past the container or service name
+}
+const quote = words => words.map(w => "'" + w.replace(/'/g, "'\\''") + "'").join(' ');
+
 // --- rules ---------------------------------------------------------------------------------------------
 
 const has = (words, ...flags) => words.some(t => flags.includes(t) || flags.some(f => f.endsWith('=') && t.startsWith(f)));
@@ -152,27 +260,50 @@ const dryRun = words => has(words, '--dry-run', '--no-act') || short(words, 'n')
 // Global options that take a value, so `git -C dir push` or `kubectl -n prod delete` finds the subcommand.
 const GLOBAL = { git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace'], docker: ['-H', '--host', '--context', '-c', '--config', '-l', '--log-level'], kubectl: ['-n', '--namespace', '--context', '--kubeconfig', '--cluster', '--user', '-s', '--server'],
   aws: ['--profile', '--region', '--endpoint-url', '--output', '--query'], gsutil: ['-o', '-h', '-u'], gcloud: ['--project', '--account', '--configuration'] };
-function context(argv, xargs, cwd) {
+function context(argv, xargs, cwd, redirected) {
   const name = base(argv[0]), args = argv.slice(1), valued = GLOBAL[name] ?? [];
   let i = 0;
   while (i < args.length && args[i].startsWith('-')) i += valued.includes(args[i]) ? 2 : 1;
-  return { name, args, sub: args[i], rest: args.slice(i + 1), xargs, cwd };
+  return { name, args, sub: args[i], rest: args.slice(i + 1), xargs, cwd, redirected };
 }
 const git = (c, sub) => c.name === 'git' && c.sub === sub;
 
 // rm with a recursive flag whose target is a root (or a Windows drive), a top-level system folder, a home folder, the current
-// folder, a bare glob, .git, or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty);
-// or a recursive rm fed by xargs or find -exec, whose targets are not known until it runs. After `cd /` (or another absolute
-// folder) a relative target is read from there, so `cd / && rm -rf usr` is /usr; `cd build && rm -rf dist` stays relative.
+// folder, a bare glob, .git, or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty); a folder inside a system
+// folder (/etc/nginx, /usr/local/lib) or directly in a home folder (~/Documents, $HOME/.config), unless it is inside the hook
+// input's cwd; or a recursive rm fed by xargs or find -exec, whose targets are not known until it runs. A relative target is read
+// from the cwd (the hook input's, or where an absolute `cd` went), so `cd / && rm -rf usr` is /usr and `rm -rf ../other` from
+// /home/u/proj is /home/u/other; with no known cwd it stays relative.
 const BARE_VAR = /^\$\{?\w+\}?\/?\*?$/;
-const BROAD = new Set(['/', '/*', '~', '~/', '~/*', '$HOME', '$HOME/', '$HOME/*', '*', '.', './', './*', '..', '../', '.git', '.git/', './.git', '$(pwd)', '$(pwd)/']);
+const BROAD = new Set(['/', '/*', '~', '~/*', '$HOME', '$HOME/*', '*', '.', './*', '..', '.git', '$(pwd)']);
+const HOME_DIR = /^(~|\$\{?HOME\}?|\/home\/[^/]+|\/Users\/[^/]+|\/root)$/;
+const SYSTEM = /^\/(usr|etc|bin|sbin|lib(32|64|x32)?|boot|opt|srv|sys|proc|dev|System|Library|Applications|var(?!\/(tmp|folders|www)(\/|$))|private\/(etc|var(?!\/(tmp|folders)(\/|$))))\/./;
+const HOME = (process.env.HOME ?? '').replace(/\/+$/, '');
+// Collapses //, . and .. so ./.git/ is .git, // is /, build/.. is . and /home/u/proj/../x is /home/u/x.
+function resolve(p) {
+  const out = [];
+  for (const s of p.split('/')) {
+    if (s === '.' || (s === '' && out.length)) continue;
+    const top = out.at(-1);
+    if (s !== '..' || top === undefined || top === '..' || HOME_DIR.test(top)) out.push(s);
+    else if (top !== '') out.pop(); // /.. is /
+  }
+  return out.length === 1 && out[0] === '' ? '/' : out.join('/') || '.';
+}
+const isHome = p => HOME_DIR.test(p) || (HOME !== '' && p === HOME);
+const broad = t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+$/.test(t) || /^\/(home|Users)\/[^/*]+$/.test(t) || /^[A-Za-z]:[\\/]*$/.test(t);
+const deep = p => SYSTEM.test(p) || (p.includes('/') && isHome(p.replace(/\/[^/]*$/, '')));
+function inside(p, dir) { // dir is the hook input's cwd, and neither a root, a top-level folder nor a home folder
+  if (dir == null) return false;
+  const d = resolve(dir), full = HOME ? p.replace(/^(~|\$\{?HOME\}?)(?=\/|$)/, HOME) : p;
+  return !broad(d) && !isHome(d) && full.startsWith(d + '/');
+}
 function dangerousRm(c) {
   if (c.name !== 'rm' || !(c.args.some(t => /^-[a-zA-Z]*[rR]/.test(t)) || has(c.args, '--recursive'))) return false;
   if (c.xargs) return true;
-  const tidy = t => t.replace(/^(\.\/)+(?=.)/, '').replace(/(.)\/+$/, '$1'); // ./.git/ is .git, // is /
-  const broad = t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+$/.test(t) || /^\/(home|Users)\/[^/*]+$/.test(t) || /^[A-Za-z]:[\\/]*$/.test(t);
-  return c.args.map(tidy).some(broad)
-    || (c.cwd != null && c.args.some(t => !/^[-/~$]/.test(t) && broad(tidy(c.cwd.replace(/\/+$/, '') + '/' + tidy(t)))));
+  const risky = p => broad(p) || (deep(p) && !inside(p, BASE));
+  return c.args.some(t => !t.startsWith('-') && risky(resolve(t)))
+    || (c.cwd != null && c.args.some(t => !/^[-/~$]/.test(t) && risky(resolve(c.cwd + '/' + t))));
 }
 
 // git checkout/restore/switch forms that overwrite uncommitted changes in the working tree.
@@ -184,6 +315,27 @@ function discards(c) {
   if (c.sub === 'switch') return has(r, '-f', '--force', '--discard-changes');
   return false;
 }
+
+// curl or wget arguments that upload a file: -d @f, --data-binary @f, -F name=@f, -T f, --post-file=f.
+function sentFiles(c) {
+  const out = [], a = c.args;
+  for (let i = 0; i < a.length; i++) {
+    let flag = a[i], v;
+    const m = /^(--[\w-]+)=([^]*)$/.exec(flag) || /^-[a-zA-Z]*?([dFT])([^]+)$/.exec(flag); // --data=@f, -d@f, -sd@f
+    if (m) [, flag, v] = m[1].startsWith('--') ? m : [, '-' + m[1], m[2]];
+    else if (/^-[a-zA-Z]*[dFT]$|^--(data(-binary|-urlencode|-ascii)?|json|form|upload-file|post-file|body-file)$/.test(flag)) { v = a[++i] ?? ''; flag = flag.length > 2 && !flag.startsWith('--') ? '-' + flag.at(-1) : flag; }
+    else continue;
+    if (flag === '-F' || flag === '--form') { const f = /=[@<]([^;]*)/.exec(v); if (f) out.push(f[1]); }
+    else if (['-T', '--upload-file', '--post-file', '--body-file'].includes(flag)) out.push(v);
+    else if (flag === '--data-urlencode') { const f = /@([^]*)$/.exec(v); if (f) out.push(f[1]); }
+    else if (/^(-d|--data|--data-binary|--data-ascii|--json)$/.test(flag) && v.startsWith('@')) out.push(v.slice(1));
+  }
+  return out;
+}
+const SECRET = /(^|\/)(\.env(\.(?!(example|sample|template|dist)$)[\w.-]+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|credentials|[\w.-]+\.(pem|key|p12|pfx))$|(^|\/)\.(ssh|aws|gnupg|kube)\/(?!.*\.pub$)/;
+// Block devices; /dev/null, /dev/tty and the like are fine to write to.
+const DISK = /^\/dev\/(sd[a-z]|hd[a-z]|vd[a-z]|xvd[a-z]|nvme\d|mmcblk\d|r?disk\d|disk\/by-|md\d|dm-\d|mapper\/|loop\d)/;
+const METADATA = /169\.254\.169\.254|169\.254\.170\.2|metadata\.google\.internal|metadata\.azure\.com|100\.100\.100\.200|fd00:ec2::254/i;
 
 const worldWritable = t => /^[0-7]{1,2}[0-7][2367]$/.test(t) || /(^|,)[ugoa]*[ao][ugoa]*[+=][rwxXst]*w/.test(t);
 
@@ -204,7 +356,14 @@ const RULES = [
   [c => c.name === 'rsync' && c.args.some(t => /^--del(ete)?(\b|$)/.test(t) || t === '--remove-source-files') && !dryRun(c.args), 'rsync --delete removes files at the destination'],
   [c => c.name === 'shred', 'shred destroys file contents for good'],
   [c => c.name === 'wipefs' && (has(c.args, '--all', '--offset') || short(c.args, 'a') || short(c.args, 'o')) && !dryRun(c.args), 'wipefs erases filesystem signatures'],
-  [c => /^mkfs(\.\w+)?$/.test(c.name) || (c.name === 'dd' && c.args.some(t => /^of=\/dev\/(?!(null|zero|stdout|stderr|tty)$|fd\/)/.test(t))), 'this writes to a disk device'],
+  [c => /^(mkfs(\.\w+)?|mke2fs|mkdosfs|mkntfs|newfs(_\w+)?)$/.test(c.name) || (c.name === 'dd' && c.args.some(t => /^of=\/dev\/(?!(null|zero|stdout|stderr|tty)$|fd\/)/.test(t)))
+    || c.redirected.some(t => DISK.test(t)) || ((c.name === 'tee' || c.name === 'cp') && c.args.some(t => DISK.test(t))), 'this writes to a disk device'],
+  [c => (c.name === 'sgdisk' && !has(c.args, '-P', '--pretend') && (c.args.some(t => /^-[a-zA-Z]*[ZzondNgm]/.test(t) && !t.startsWith('--'))
+      || has(c.args, '--zap-all', '--zap', '--clear', '--new', '--new=', '--delete', '--delete=', '--largest-new', '--largest-new=', '--mbrtogpt', '--gpttombr', '--gpttombr=', '--load-backup', '--load-backup=')))
+    || (c.name === 'parted' && c.args.some(t => /^(mklabel|mktable|mkpart|mkpartfs|rm|resizepart|resize|move|rescue|set|toggle|name)$/.test(t)))
+    || (/^[sc]?fdisk$/.test(c.name) && c.args.some(t => DISK.test(t)) && !has(c.args, '-l', '--list', '-d', '--dump', '-s', '--show-size', '-J', '--json', '-V', '--verify', '-g', '--show-geometry', '-F', '--list-free', '-h', '--help'))
+    || (c.name === 'diskutil' && (/^(erase(Disk|Volume)|partitionDisk|zeroDisk|randomDisk|secureErase|reformat|splitPartition|mergePartitions)$/i.test(c.sub ?? '') || (c.sub === 'apfs' && /^(delete|erase)/i.test(c.rest[0] ?? '')))),
+    'this erases or repartitions a disk'],
   [c => c.name === 'chmod' && (has(c.args, '--recursive') || short(c.args, 'R')) && c.args.some(worldWritable) && c.args.some(t => t.startsWith('/') && !t.startsWith('/tmp/')), 'recursive world-writable permissions on a system path'],
   [c => (c.name === 'docker' && ((c.sub === 'system' && c.rest[0] === 'prune') || (c.sub === 'volume' && ['rm', 'prune'].includes(c.rest[0])) || (c.sub === 'compose' && c.rest.includes('down') && has(c.rest, '-v', '--volumes'))))
     || (c.name === 'docker-compose' && c.sub === 'down' && has(c.rest, '-v', '--volumes')), 'this deletes Docker volumes or other Docker data'],
@@ -216,6 +375,8 @@ const RULES = [
     || (c.name === 'gcloud' && ((c.sub === 'storage' && c.rest[0] === 'rm' && (short(c.rest, 'r') || has(c.rest, '--recursive'))) || (c.sub === 'projects' && c.rest[0] === 'delete')))
     || (c.name === 'az' && c.sub === 'group' && c.rest[0] === 'delete') || (c.name === 'heroku' && c.sub === 'apps:destroy'), 'this deletes a cloud bucket, project, resource group or app'],
   [c => c.name === 'npm' && c.sub === 'unpublish' && !dryRun(c.rest), 'npm unpublish removes a published package version for everyone'],
+  [c => (c.name === 'curl' || c.name === 'wget') && sentFiles(c).some(f => SECRET.test(f)), 'this uploads a file of keys or credentials to another host'],
+  [c => /^(curl|wget|http|https|xh|aria2c|nc|ncat|socat)$/.test(c.name) && c.args.some(t => METADATA.test(t)), "this reads the cloud metadata service, which hands out this machine's credentials"],
   [c => /^(terraform|tofu|terragrunt)$/.test(c.name) && (c.sub === 'destroy' || (c.sub === 'apply' && has(c.rest, '-destroy', '--destroy'))), 'terraform destroy tears down real infrastructure'],
 ];
 
@@ -225,11 +386,12 @@ const MAX_DEPTH = 8;
 function check(src, depth = 0, fed = false) {
   if (depth > MAX_DEPTH) return 'this command nests shells too deeply to check';
   const { cmds, nested } = parse(src);
-  let cwd = null; // where an earlier `cd` went, when that is an absolute or home path
+  let cwd = BASE; // the hook input's cwd, or where an earlier `cd` went when that is an absolute or home path
+  const downloaded = new Set(); // names of files that curl or wget saved earlier in this text
   for (let k = 0; k < cmds.length; k++) {
     const { argv, xargs } = unwrap(cmds[k].argv);
     if (!argv.length) continue;
-    const name = base(argv[0]);
+    const name = base(argv[0]), redirected = redirects(cmds[k].argv);
     if (name === 'cd') {
       const d = argv.slice(1).find(t => t === '-' || !t.startsWith('-')) ?? '~';
       cwd = /^([/~]|\$HOME\b)/.test(d) ? d : cwd != null && cwd.length < 1024 && !/^[-$]/.test(d) ? cwd + '/' + d : null;
@@ -249,9 +411,19 @@ function check(src, depth = 0, fed = false) {
       if (why) return why;
       i = end;
     }
-    if (cmds[k].op === '|' && (name === 'curl' || name === 'wget') && cmds[k + 1] && runsStdin(unwrap(cmds[k + 1].argv).argv)) return DOWNLOAD_TO_SHELL;
-    const c = context(argv, xargs || fed, cwd);
+    if (INTERPRETERS.test(name)) { // python -c, perl -e, node -e
+      const code = inlineCode(argv, cmds[k].heredoc), why = code && checkCode(code, depth, fed || xargs);
+      if (why) return why;
+    }
+    if (xargs && /\s/.test(argv[0])) { const why = check(argv[0], depth + 1, true); if (why) return why; } // parallel 'rm -rf {}'
+    if (name === 'curl' || name === 'wget') {
+      if (cmds[k].op === '|' && cmds[k + 1] && runsStdin(unwrap(cmds[k + 1].argv).argv)) return DOWNLOAD_TO_SHELL;
+      for (const f of savedFiles(name, argv, redirected)) downloaded.add(f);
+    } else if (downloaded.size) { const f = scriptFile(argv); if (f && downloaded.has(base(f))) return DOWNLOAD_TO_SHELL; }
+    const c = context(argv, xargs || fed, cwd, redirected);
     for (const [test, why] of RULES) if (test(c)) return why;
+    const inner = execInner(c), why = inner?.length && check(quote(inner), depth + 1, fed);
+    if (why) return why;
   }
   // SQL is checked on the raw text (it may sit in -c, a heredoc or a pipe), but only when a SQL client runs.
   if (cmds.some(c => SQL_CLIENTS.test(base(unwrap(c.argv).argv[0]))) && /\bdrop\s+(table|database|schema)\b|\btruncate\s+(table\s+)?["`\w]|\.drop(Database)?\s*\(\s*\)/i.test(src)) return 'this destroys data';
@@ -261,6 +433,7 @@ function check(src, depth = 0, fed = false) {
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8'));
+  if (typeof input?.cwd === 'string' && input.cwd.startsWith('/')) BASE = input.cwd.replace(/(.)\/+$/, '$1');
   const why = check(String(input?.tool_input?.command ?? ''));
   if (why) {
     process.stdout.write(JSON.stringify({

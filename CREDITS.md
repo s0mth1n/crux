@@ -117,6 +117,8 @@ Every link in the first six sections was opened and checked on 2026-12-18. If on
 
 https://ccsafetynet.com/docs/reference/blocked-commands (license not stated on the page). Ideas only; no code or text copied. The guard hook's wider coverage follows its blocked-command reference: commands that discard work (`git checkout -- <path>`, `git restore` without `--staged`, stash drop, reflog delete), `git push --mirror`, `find -delete`, `rsync --delete`, `shred`, `wipefs`, deletes of `.git`, and downloads piped into a shell, along with its safe exceptions (`restore --staged`, dry runs, temp folders). crux asks instead of blocking, and keeps asking on `push --force-with-lease`, which CC Safety Net allows.
 
+A later review against its source, https://github.com/kenryu42/cc-safety-net (MIT), added asks for gaps it covers: recursive deletes of nested system and home folders, `python -c` / `perl -e` / `node -e` one-liners that delete or shell out, download-then-run, curl uploads of secrets files, more disk tools, cloud metadata hosts, `parallel`, and `docker exec`. Ideas only; no code copied.
+
 ## TokenEconomizer
 
 https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no code or text copied. The loop nudge hook follows its failure-loop guard (a counter of repeated failures, one redirect, never a stop), without the judge model. The repository-facts line in `crux:orient` follows its micro-skills (keep facts that took a failed attempt to learn). The README tip on unused tools follows its tool pruning. The `crux:verify` line on piped output follows its note in `docs/PLUGIN.md` that a shell result carries no exit code of its own. Their reported gains come from a learning runtime that crux does not include.
