@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Loop hook: counts repeats by error signature (first error line, numbers, hex ids and paths normalized) instead of command plus error, so retrying with a changed flag or file still triggers the nudge on the third identical error.
 - evals: five general cells (`gen-summary`, `gen-data`, `gen-sources`, `gen-reply`, `gen-tighten`) with deterministic graders and a leak check for report text in deliverables; the subagent bench takes `--cells`, `--arms`, `--reps` and reports tokens per run. Results in docs/EVIDENCE.md.
 - Skills: short additions from reference packs (ideas only; see CREDITS.md) to debug, review, tdd, verify, ci, skill, unslop, handoff, research, delegate, spec, design and migrate, about 450 words across on-demand bodies; the core is unchanged.
 - Guard hook: also asks on deletes of nested system and home folders (`/etc/nginx`, `~/Documents`), interpreter one-liners that delete or shell out, download-then-run, curl uploads of `.env` and keys, more disk tools (`sgdisk`, `parted`, `diskutil`, `> /dev/sda`), cloud metadata hosts, `parallel rm` and `docker exec` / `kubectl exec`.
