@@ -2,7 +2,7 @@
   "name": "crux",
   "displayName": "crux",
   "version": "0.4.0",
-  "description": "A short combined skill set for lean, verified engineering in any language: smallest complete change, root-cause bug fixes at the highest enforcing level, behavior-level tests, two-pass verified-defect reviews.",
+  "description": "A small always-on core method for lean, verified coding (smallest complete change, sweep for sibling bugs, doc-derived tests, a plain report of what was run), 22 on-demand engineering skills, and Claude Code hooks that ask before destructive commands and break retry loops.",
   "logo": "assets/logo.svg",
   "category": "Developer Tools",
   "keywords": ["crux", "workflow", "tdd", "review", "debugging", "lean"],

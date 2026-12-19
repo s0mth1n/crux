@@ -1,47 +1,10 @@
 # crux
 
-An agent plugin with a small always-on method and a set of on-demand skills for everyday engineering work. Everything in it had to pass a measurement gate: a rule ships only if it scored at least as well as having no rules, on the same tasks, in Python and JavaScript. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for numbers, including the ones that are not flattering.
-
-## What you get
-
-**Core method (about 160 words, roughly 220 tokens).** Always on in both Claude Code (session hook) and Antigravity (rule). Smallest complete change; after fixing a reported bug, check the rest of the touched file against its documentation; tests take expected values from the documentation, cover both sides of each boundary, and leave out a case where code and documentation disagree (reporting it instead); work in few steps and run the checks once after the last edit; finish with a short report of what changed, what was run and what was not, with no greeting, thanks or restating of the request.
-
-**Toolkit skills (loaded only when the task calls for them).** 22 skills, each with a distinct job. The 17 auto-invocable ones are described in about 20 words each, so idle cost is small.
-
-| Skill | Job |
-|---|---|
-| `crux` | the core method above |
-| `crux-review`, `crux-security` | review a diff for real defects in two passes; security review |
-| `crux-debug`, `crux-verify` | root-cause hunting for hard bugs; check a claim about code by running it |
-| `crux-unslop` | strip filler from code and prose |
-| `crux-plan`, `crux-orient`, `crux-research` | plan multi-step work; map an unfamiliar codebase; investigate from primary sources |
-| `crux-tdd`, `crux-migrate` | build new behavior test-first in slices; change an API with many callers without breaking the build |
-| `crux-pr`, `crux-ci`, `crux-conflicts` | branches, commits and PRs (including worktrees); get CI green; resolve conflicts |
-| `crux-guard`, `crux-delegate`, `crux-handoff` | safety before destructive commands; split work across agents; hand off between sessions |
-| `crux-creative` | avoid the generic first answer in names, copy, ideas and visual style |
-| `crux-design`, `crux-spec`, `crux-stretch`, `crux-grill`, `crux-skill` | on request only (never auto-invoked): design a change, write a spec, turn a modest ask into a bold checkable one, be questioned about a plan, write a skill |
-
-## Hooks and rules
-
-- **Claude Code:** a loop nudge (a `PostToolUseFailure` hook that adds one note when the same shell command fails with the same error three times; rule-based, no model calls, nothing blocked) and a `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks, and costs no tokens unless it fires. A `SessionStart` hook loads the core method into every session. It is **on by default**; set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings, to turn it off. 36 checks in `scripts/test-hooks.mjs`; the opt-in was also checked live (by default the core text reaches the model; with `CRUX_CORE=0` nothing is added).
-- **Antigravity:** `rules/crux.md` is an always-on rule with the same core text. It passes `agy plugin validate --strict`; it has not been exercised in a live agy session.
-
-## What the measurements say (short version)
-
-- The core is a clear gain on bug-fix tasks. On Claude haiku, full plugin with the hook on against no plugin (72 runs per arm): mean score 0.969 against 0.947, fix tasks 0.79 to 0.96 (Python) and 0.88 to 1.00 (JavaScript), no other cell meaningfully lower. It costs about +8% tokens and about +27% dollars, because the model writes more (more tests, a sweep for sibling bugs). On Antigravity the same core takes fix tasks from 0.13 to about 0.94 to 0.98.
-- Terse-output rules save little: research I found puts the model's own prose at about 1% of agent tokens, and a JetBrains test of a caveman-style skill measured 8.5% in real sessions. The no-thanks, no-preamble line is in the core because it is free, not because it fixes cost.
-- The toolkit skills almost never fire on plain engineering tasks. Measured idle overhead of the toolkit alone (18 skills at measurement time, before design and spec were added): about +3% tokens, within run-to-run noise. Most of the extra cost comes from the always-on core and hook.
-- Every other popular pack, pasted in as always-on text, scored at or below no rules on these tasks. That delivery is harsh for packs built to load on demand, so read it as "nothing worth copying into the always-on core", not "those packs are bad".
-- Small models fire toolkit skills unreliably. Sonnet fires most of them from natural prompts; `crux-guard` and `crux-verify` are the weak ones.
-
-## Tips that cost nothing
-
-- Every tool or server a session loads is sent with every request. Turn off the ones you do not use in your agent's settings.
-- For savings that build up across many sessions in one repository, [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (Microsoft Research and UC Berkeley, MIT; needs Python) learns repository facts, prunes unused tools and redirects stuck turns. Its paper reports 18% to 31% lower cost on SWE-Bench tasks. crux does not bundle it and I have not run it.
+crux makes a coding agent do the boring parts properly. When it fixes a bug it checks the rest of the file for the same kind of bug, its tests take expected values from the docs instead of from whatever the code happens to return, it keeps diffs small, and it ends with a plain report of what it changed, what it ran and what it skipped. On top of that you get 22 on-demand skills for everyday jobs (review, debugging, CI, conflicts, PRs, handoffs and more), and in Claude Code a few hooks that ask before destructive commands and stop the agent retrying the same failing command. Every rule had to score at least as well as no rules on the same tasks before it shipped; [docs/EVIDENCE.md](docs/EVIDENCE.md) has the numbers, including the unflattering ones.
 
 ## Install
 
-Claude Code (`claude plugin validate .` passes; install tested into a throwaway config):
+Claude Code:
 
 ```bash
 /plugin marketplace add s0mth1n/crux
@@ -54,7 +17,80 @@ Antigravity CLI (`agy plugin validate . --strict` passes; install tested into a 
 agy plugin install https://github.com/s0mth1n/crux
 ```
 
-Any agent that reads `SKILL.md` folders: copy the skills you want into its skills directory. Cursor: `.cursor-plugin/` manifests are present, untested.
+Any agent that reads `SKILL.md` folders: copy the folders you want from `skills/` into its skills directory. You get the skills but not the hooks. Cursor: `.cursor-plugin/` manifests are present, untested.
+
+Install each agent one way only. If you install the plugin and also copy the folders into `~/.claude/skills`, Claude Code loads both, so every skill shows up twice and costs twice the context.
+
+## What it fixes
+
+| What agents tend to do | What crux does about it |
+|---|---|
+| Fix only the reported bug and miss its siblings in the same file | Core: after the fix, check every other function in the touched file against its docs |
+| Write tests that just echo the code | Core: expected values come from the docs, both sides of every boundary; doc/code mismatches get reported, not baked in. `crux-tdd` for new work |
+| Bloated diffs: unrequested options, wrappers, "for later" code, narrating comments | Core: smallest complete change. `crux-unslop` to clean up a diff or a doc |
+| Pad replies with greetings, thanks and a restated request | Core: end with a short report and nothing else |
+| Say "done" without running anything | Core: the report says what was run and what was not. `crux-verify` checks a claim by running it |
+| Force-push, hard reset or wipe work | Guard hook asks you first. `crux-guard` for the same habit in any agent |
+| Retry the same failing command over and over | Loop nudge hook, after three identical failures |
+| Lose the thread between sessions | `crux-handoff` writes a note a fresh session can pick up |
+| Reviews full of nits and findings nobody checked | `crux-review`: two passes, every finding traced to a line |
+| Guess-and-check on a hard bug | `crux-debug`: a failing loop first, root cause before the fix |
+
+## Using it
+
+The core is on by itself; you don't call it. The skills fire when your request matches them, so you can just ask in plain words. In Claude Code, plugin skills are namespaced, so each one also works as `/crux:<skill-name>`. Five skills are typed-only: the agent never picks them on its own, you type the slash command.
+
+| Skill | Ask something like | Slash form |
+|---|---|---|
+| `crux` (core) | any coding task | `/crux:crux` |
+| `crux-review` | "Review my branch before I open the PR" | `/crux:crux-review` |
+| `crux-security` | "Do a security review of the new login endpoint" | `/crux:crux-security` |
+| `crux-debug` | "This test fails about one run in ten, find out why" | `/crux:crux-debug` |
+| `crux-verify` | "Did that change actually make the import faster?" | `/crux:crux-verify` |
+| `crux-unslop` | "Tighten this diff up, cut the filler comments" | `/crux:crux-unslop` |
+| `crux-plan` | "Plan out the CSV export, then do it step by step" | `/crux:crux-plan` |
+| `crux-orient` | "I just cloned this repo, map it out before we change anything" | `/crux:crux-orient` |
+| `crux-research` | "How does the OAuth device flow actually work? Use primary sources" | `/crux:crux-research` |
+| `crux-tdd` | "Build the rate limiter test-first" | `/crux:crux-tdd` |
+| `crux-migrate` | "Rename getUser to fetchUser everywhere without breaking the build" | `/crux:crux-migrate` |
+| `crux-pr` | "Open a PR for this with clean commits" | `/crux:crux-pr` |
+| `crux-ci` | "CI is red on my PR, get it green" | `/crux:crux-ci` |
+| `crux-conflicts` | "The rebase stopped on conflicts, sort them out" | `/crux:crux-conflicts` |
+| `crux-guard` | "Be careful, this is the shared release branch" | `/crux:crux-guard` |
+| `crux-delegate` | "Split these four independent fixes across subagents" | `/crux:crux-delegate` |
+| `crux-handoff` | "I'm running out of context, write a handoff note" | `/crux:crux-handoff` |
+| `crux-creative` | "Name this CLI, and not something generic" | `/crux:crux-creative` |
+| `crux-design` | typed-only: shape a change before coding | `/crux:crux-design` |
+| `crux-spec` | typed-only: an idea into a spec with acceptance criteria | `/crux:crux-spec` |
+| `crux-stretch` | typed-only: a modest ask into a bold, checkable one | `/crux:crux-stretch` |
+| `crux-grill` | typed-only: be questioned until decisions are settled | `/crux:crux-grill` |
+| `crux-skill` | typed-only: write or fix an agent skill | `/crux:crux-skill` |
+
+You can add context after the slash command, for example `/crux:crux-design the cache layer for the API client`. In Antigravity and other agents the skills keep their folder names, without the `crux:` prefix.
+
+## Hooks (Claude Code only)
+
+- **Session start:** loads the core (about 160 words, roughly 220 tokens) into every session. On by default. To turn it off, set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings.
+- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, recursive deletes, dropped tables and the like) it asks you to confirm. It asks; it never blocks, and it costs nothing unless it fires.
+- **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
+
+`node scripts/test-hooks.mjs` runs 42 checks on them. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
+
+## When something goes wrong
+
+- **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and Sonnet missed `crux-guard` every time and `crux-verify` half the time. Type the slash command; that always works.
+- **You want the core off.** Set `CRUX_CORE=0` as above. The skills and the other hooks stay.
+- **You want it all gone.** Run `/plugin` and uninstall crux from the Installed tab, or from your shell run `claude plugin uninstall crux@s0mth1n-plugins`. `claude plugin disable crux@s0mth1n-plugins` turns it off without removing it.
+
+## What the measurements say
+
+- The core is a clear gain on bug-fix tasks. On Claude haiku, full plugin with the hook on against no plugin (72 runs per arm): mean score 0.969 against 0.947, fix tasks 0.79 to 0.96 (Python) and 0.88 to 1.00 (JavaScript), no other cell meaningfully lower. It costs about +8% tokens and about +27% dollars, because the model writes more tests and sweeps for sibling bugs. On Antigravity the same core takes fix tasks from 0.13 to about 0.94 to 0.98.
+- Terse-output rules save little (the model's own prose is about 1% of agent tokens; a JetBrains test of a caveman-style skill measured 8.5%). The no-thanks line is in the core because it's free.
+- The toolkit skills almost never fire on plain engineering tasks. Idle overhead of the toolkit alone (18 skills at measurement time): about +3% tokens, within noise. Most of the extra cost is the always-on core and hook.
+- Every other popular pack, pasted in as always-on text, scored at or below no rules. That's harsh on packs built to load on demand: read it as "nothing worth copying into the always-on core", not "those packs are bad".
+- Cheap wins outside crux: every tool or server a session loads is sent with every request, so turn off the ones you don't use. For savings across many sessions in one repo, [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (MIT, needs Python) learns repo facts and prunes tools; crux doesn't bundle it and I haven't run it.
+
+Full tables and spreads: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Layout
 
@@ -62,12 +98,12 @@ Any agent that reads `SKILL.md` folders: copy the skills you want into its skill
 .claude-plugin/        plugin.json, marketplace.json
 .antigravity-plugin/   plugin.json
 .cursor-plugin/        manifests (untested)
-claude-hooks/          SessionStart and PreToolUse hooks (Claude Code)
+claude-hooks/          SessionStart, PreToolUse and PostToolUseFailure hooks (Claude Code)
 rules/crux.md          always-on rule (Antigravity), generated from skills/crux
-skills/<name>/SKILL.md
+skills/<name>/SKILL.md 23 skills: the core plus 22 toolkit skills (17 auto, 5 typed-only)
 scripts/check.mjs      versions, limits, no tool or language names, hook tests, validators
 evals/                 eval harness, tasks and raw results (evals/README.md)
-docs/EVIDENCE.md      results and rule provenance
+docs/EVIDENCE.md       results and rule provenance
 CREDITS.md             what each skill drew on
 ```
 
