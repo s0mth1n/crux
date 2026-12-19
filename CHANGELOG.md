@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hooks on Windows: all three now run as `node <script>` in exec form instead of through `sh`, so they no longer depend on a POSIX shell. Before, the session-start hook could not run on Windows without Git Bash, and on a checkout with CRLF line endings (Git for Windows' default) it found no front matter and printed nothing, so the core never loaded. The hook is now `session-start.mjs` (same output) and reads CRLF files; a new `.gitattributes` keeps checkouts LF. Needs Node 18+ on `PATH`; without it each hook shows a "hook failed" notice and the session goes on.
+
 ## 0.5.2
 
 - `tdd`, `plan` and `debug` now say that their step-by-step checks replace the core's "run the checks once after the last edit" habit, so the always-on core and those skills no longer contradict each other. Skill bodies load only when used, so this adds nothing to every session.

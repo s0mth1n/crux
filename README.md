@@ -79,10 +79,10 @@ You can add context after the slash command, for example `/crux:design the cache
 ## Hooks (Claude Code only)
 
 - **Session start:** loads the core (about 160 words, roughly 220 tokens) into every session. On by default. To turn it off, set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings.
-- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables, infrastructure teardown and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
+- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables or databases, infrastructure and cloud teardown, package unpublishes and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
 - **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
 
-`node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session. In Cursor, `cursor-rules/crux.mdc` does the same with `alwaysApply: true`, also untested live. Cursor hooks use their own format and events, so the Claude hooks are not wired up there.
+All three run as `node <script>` with no shell, so they work the same on Linux, macOS and Windows (Git Bash not needed). They need Node 18 or later on `PATH` and Claude Code 2.1.139 or later; without Node each hook shows a "hook failed" notice and the session carries on without it. `node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session. In Cursor, `cursor-rules/crux.mdc` does the same with `alwaysApply: true`, also untested live. Cursor hooks use their own format and events, so the Claude hooks are not wired up there.
 
 ## When something goes wrong
 
@@ -92,10 +92,10 @@ You can add context after the slash command, for example `/crux:design the cache
 
 ## What the measurements say
 
-- The core is a clear gain on bug-fix tasks. On Claude haiku, full plugin with the hook on against no plugin (72 runs per arm): mean score 0.969 against 0.947, fix tasks 0.79 to 0.96 (Python) and 0.88 to 1.00 (JavaScript), no other cell meaningfully lower. It costs about +8% tokens and about +27% dollars, because the model writes more tests and sweeps for sibling bugs. On Antigravity the same core takes fix tasks from 0.13 to about 0.94 to 0.98.
+- The core is a clear gain on bug-fix and refactor tasks. On Claude haiku, full plugin with the hook on against no plugin (72 runs per arm): mean score 0.958 against 0.899, fix tasks 0.79 to 0.96 (Python) and 0.88 to 1.00 (JavaScript), refactor tasks 0.76 to 0.91 and 0.67 to 0.95, no other cell meaningfully lower. These were re-scored on 2026-12-19 with the refactor grader from 0.5.0; the old grader had every refactor run at 1.00. It costs about +8% tokens and about +27% dollars, because the model writes more tests and sweeps for sibling bugs. On Antigravity the same core takes fix tasks from 0.13 to about 0.94 to 0.98.
 - Terse-output rules save little (the model's own prose is about 1% of agent tokens; a JetBrains test of a caveman-style skill measured 8.5%). The no-thanks line is in the core because it's free.
 - The toolkit skills almost never fire on plain engineering tasks. Idle overhead of the toolkit alone (18 skills at measurement time): about +3% tokens, within noise. Most of the extra cost is the always-on core and hook.
-- Every other popular pack, pasted in as always-on text, scored at or below no rules. That's harsh on packs built to load on demand: read it as "nothing worth copying into the always-on core", not "those packs are bad".
+- No other popular pack, pasted in as always-on text, passes the gate: each loses at least one cell, most of them on bug-fix tasks. After re-scoring, two (ponytail, gstack's checklist) edge past no rules on the mean, all of it from refactor. That's harsh on packs built to load on demand: read it as "nothing worth copying into the always-on core", not "those packs are bad".
 - Cheap wins outside crux: every tool or server a session loads is sent with every request, so turn off the ones you don't use. For savings across many sessions in one repo, [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (MIT, needs Python) learns repo facts and prunes tools; crux doesn't bundle it and I haven't run it.
 
 Full tables and spreads: [docs/EVIDENCE.md](docs/EVIDENCE.md).

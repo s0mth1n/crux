@@ -35,23 +35,25 @@ The first 0.4 core (110 words) gained on fix tasks but cost +27% tokens and lost
 
 | Arm | Score | Tokens vs none | Cost vs none |
 |---|---|---|---|
-| none | 0.957 | n/a | n/a |
-| core2 (first 0.4 text) | 0.969 | +27% | +26% |
-| core3 (+ report-only closing line, no thanks or preamble) | 0.943 | +22% | +14% |
-| core4 (+ read together, run checks once) | 0.957 | +13% | +18% |
-| core5 (core4 + leave doc/code mismatches out of tests and report them) | 0.972 | +13% | +22% |
+| none | 0.906 | n/a | n/a |
+| core2 (first 0.4 text) | 0.950 | +27% | +26% |
+| core3 (+ report-only closing line, no thanks or preamble) | 0.930 | +22% | +14% |
+| core4 (+ read together, run checks once) | 0.937 | +13% | +18% |
+| core5 (core4 + leave doc/code mismatches out of tests and report them) | 0.953 | +13% | +22% |
+
+Scores in this section were re-scored on 2026-12-19 with the refactor grader from 0.5.0; token and cost columns did not change. Before that, core3 and core4 scored at or below none. Now every variant beats none, mostly on refactor, and core5 still scores highest.
 
 core5 is the shipped text. Confirmations of core5:
 
 | Test | none | core5 | tokens | cost |
 |---|---|---|---|---|
-| haiku, instr mode, 72 runs per arm | 0.955 | 0.965 | +9% | +24% |
-| haiku, full plugin with hook on, 72 runs per arm | 0.947 | 0.969 | +8% | +27% |
+| haiku, instr mode, 72 runs per arm | 0.907 | 0.950 | +9% | +24% |
+| haiku, full plugin with hook on, 72 runs per arm | 0.899 | 0.958 | +8% | +27% |
 | agy fix-py / fix-js / tests-py / tests-js (3 reps) | 0.13 / 0.13 / 0.94 / 0.94 | 0.94 / 0.98 / 0.94 / 0.94 | 15% to 20% fewer than the first core | |
 
-Per cell for the full plugin: fix-py 0.79 to 0.96, fix-js 0.88 to 1.00, review-py 0.98 to 1.00; unslop-py 0.86 to 0.83 (within spread), tests-js 0.98 to 0.97; the other cells are at ceiling for both. The JavaScript test-writing regression of the first core (0.75 pooled) did not recur. Dollar cost is up about a quarter because output tokens are about 40% higher (more tests and sweeps), which the score gain on fix tasks is meant to pay for; ceiling cells just pay it. Because the Claude result now clears the gate, the session hook is on by default (`CRUX_CORE=0` turns it off).
+Per cell for the full plugin: fix-py 0.79 to 0.96, fix-js 0.88 to 1.00, refactor-py 0.76 to 0.91, refactor-js 0.67 to 0.95, review-py 0.98 to 1.00; unslop-py 0.86 to 0.83 (within spread), tests-js 0.98 to 0.97; the other cells are at ceiling for both. The JavaScript test-writing regression of the first core (0.75 pooled) did not recur. Dollar cost is up about a quarter because output tokens are about 40% higher (more tests and sweeps), which the score gain on fix and refactor tasks is meant to pay for; ceiling cells just pay it. Because the Claude result now clears the gate, the session hook is on by default (`CRUX_CORE=0` turns it off).
 
-Loop nudge hook (added after TokenEconomizer's failure-loop guard): with it installed, 36 more full-plugin runs on haiku scored 0.964 against 0.969 for the 72 runs without it, tokens within noise. It never fired in those 36 runs, because these tasks do not loop, so its benefit is **not measured**; only that it does no harm when idle, that its 6 unit tests pass, and that it reached the model in a live test.
+Loop nudge hook (added after TokenEconomizer's failure-loop guard): with it installed, 36 more full-plugin runs on haiku scored 0.954 against 0.958 for the 72 runs without it, tokens within noise. It never fired in those 36 runs, because these tasks do not loop, so its benefit is **not measured**; only that it does no harm when idle, that its 6 unit tests pass, and that it reached the model in a live test.
 
 The sections below this one describe the earlier core and are kept for the record.
 
@@ -59,31 +61,33 @@ The sections below this one describe the earlier core and are kept for the recor
 
 | Harness | Arm | Mean score | Tokens vs none |
 |---|---|---|---|
-| Claude haiku, 12 cells | none | 0.957 | n/a |
-| | crux 0.3.1 text (703 words) | 0.944 | +44% |
-| | crux core (107 words) | 0.964 | +10% |
-| agy, 12 cells, 108 runs | none | 0.844 | n/a |
-| | crux 0.3.1 | 0.844 | +6% |
-| | crux core | 0.988 | +9% |
+| Claude haiku, 12 cells | none | 0.897 | n/a |
+| | crux 0.3.1 text (703 words) | 0.939 | +44% |
+| | crux core (107 words) | 0.954 | +10% |
+| agy, 12 cells, 108 runs | none | 0.821 | n/a |
+| | crux 0.3.1 | 0.830 | +6% |
+| | crux core | 0.978 | +9% |
 
-The agy gain is in the fix cells: fix-py 0.13 to 0.94, fix-js 0.13 to 1.00. The shipped text (core2, 110 words) was re-run on the fix and tests cells: Claude 0.96 to 0.98 per cell, agy 0.94 to 1.00. On Sonnet (partial, 3 reps) it equals no rules in score; tokens flat, output tokens -14%. So: clear gain on agy, neutral elsewhere.
+Scores re-scored on 2026-12-19 with the refactor grader from 0.5.0; before that they read 0.957, 0.944, 0.964 (haiku) and 0.844, 0.844, 0.988 (agy).
 
-The old 0.3.1 text lost to no rules on haiku and cost +44% tokens, so it was replaced.
+The agy gain is in the fix cells: fix-py 0.13 to 0.94, fix-js 0.13 to 1.00. The shipped text (core2, 110 words) was re-run on the fix and tests cells: Claude 0.96 to 0.98 per cell, agy 0.94 to 1.00. On Sonnet (partial, 3 reps) it equals no rules in score; tokens flat, output tokens -14%. So: clear gain on agy, a smaller one on haiku (fix and refactor cells), neutral on Sonnet's partial run.
+
+The old 0.3.1 text was replaced because, under the old grader, it lost to no rules on haiku and cost +44% tokens. Re-scored, it beats no rules on the mean (0.939 against 0.897), all of it from refactor. It still loses fix-py (0.65 against 0.85), and the core scores higher for a quarter of the extra tokens, so the replacement stands.
 
 ## Other packs, pasted as always-on text (Claude haiku, 12 cells)
 
 | Arm | Score | Tokens vs none |
 |---|---|---|
-| none | 0.957 | n/a |
-| mattpocock | 0.951 | +55% |
-| gstack checklist | 0.937 | +3% |
-| pstack-extra | 0.932 | +15% |
-| ponytail | 0.931 | +20% |
-| thermos | 0.917 | +30% |
-| superpowers | 0.906 | +76% |
-| pstack | 0.887 | +58% |
+| none | 0.897 | n/a |
+| ponytail | 0.926 | +20% |
+| gstack checklist | 0.907 | +3% |
+| mattpocock | 0.889 | +55% |
+| thermos | 0.871 | +30% |
+| pstack | 0.861 | +58% |
+| pstack-extra | 0.859 | +15% |
+| superpowers | 0.854 | +76% |
 
-None beat no rules. They lose 0.17 to 0.44 on fix-py. Only ponytail gained anywhere (+0.08 on unslop). Caveat: these packs are built to load skill by skill, and haiku is at ceiling on six cells. Their ideas appear in the toolkit skills instead (see CREDITS.md).
+Re-scored on 2026-12-19 with the refactor grader from 0.5.0. Before that, none beat no rules. Now two edge past it on the mean, ponytail (+0.03) and the gstack checklist (+0.01), and both gains come from refactor (refactor-js 1.00 and 0.95 against 0.62). None passes the gate: six of the seven lose 0.17 to 0.44 on fix-py (mattpocock holds level there), and ponytail also loses 0.32 on fix-js. Outside refactor, only ponytail gained anywhere (+0.08 on unslop). Caveat: these packs are built to load skill by skill, and haiku is at ceiling on four cells (feature and review). Their ideas appear in the toolkit skills instead (see CREDITS.md).
 
 ## Idle overhead of the full plugin (Claude haiku, skills mode, 12 cells, 3 reps)
 
@@ -91,17 +95,19 @@ Mean tokens per run against the no-plugin arm (125,009 tokens, $0.0076):
 
 | Arm | Tokens | Score |
 |---|---|---|
-| 18 toolkit skills (design and spec not yet added), no core, no hooks | +3% | 0.957 |
-| core skill only | +9% | 0.969 |
-| all 21 skills, no hooks | +14% | 0.940 |
-| full plugin with hooks | +28% | 0.935 |
-| none | 0 | 0.962 |
+| 18 toolkit skills (design and spec not yet added), no core, no hooks | +3% | 0.912 |
+| core skill only | +9% | 0.931 |
+| all 21 skills, no hooks | +14% | 0.898 |
+| full plugin with hooks | +28% | 0.925 |
+| none | 0 | 0.931 |
 
-Reading it honestly: per-task token counts vary a lot between identical runs (for example fix-js none 212k vs 160k to 244k in other arms), and the full plugin's mean score is 0.02 below none, within spread but not a gain. A toolkit skill fired in 7 of 144 plugin runs, almost all `crux-unslop` on unslop tasks. The extra tokens in the hooked arm follow the core text (it makes the model check the whole file), which is the behavior that pays off on agy. On haiku that spend buys no score. One zero (a test expecting a wrong value) accounts for the tests-js dip in the hooked arm. An earlier measurement of the skills-only plugin gave +19% to +21%; skills-only staging had no hooks. The numbers disagree by more than noise would suggest, so treat overhead as +3% to +28% depending on arm, not a single figure.
+Scores in this section were re-scored on 2026-12-19 with the refactor grader from 0.5.0; tokens did not change.
+
+Reading it honestly: per-task token counts vary a lot between identical runs (for example fix-js none 212k vs 160k to 244k in other arms), and the full plugin's mean score is 0.01 below none (0.925 against 0.931), within spread but not a gain: it gains on fix and refactor and gives most of it back on one tests-js zero. A toolkit skill fired in 7 of 144 plugin runs, almost all `crux-unslop` on unslop tasks. The extra tokens in the hooked arm follow the core text (it makes the model check the whole file), which is the behavior that pays off on agy. On haiku that spend buys no score. One zero (a test expecting a wrong value) accounts for the tests-js dip in the hooked arm. An earlier measurement of the skills-only plugin gave +19% to +21%; skills-only staging had no hooks. The numbers disagree by more than noise would suggest, so treat overhead as +3% to +28% depending on arm, not a single figure.
 
 ### Confirmation run and pooled per-cell verdict (Claude haiku, skills mode, 9 reps per cell)
 
-Pooled from the decomposition sweep (3 reps) and the confirmation sweep (6 reps) for each arm. The two no-plugin baselines differ by 0.02 in mean (0.962 and 0.943), which is larger than any average gain claimed here, so the per-cell table is the honest claim, not the mean.
+Pooled from the decomposition sweep (3 reps) and the confirmation sweep (6 reps) for each arm. Re-scored on 2026-12-19 with the refactor grader from 0.5.0. The two no-plugin baselines differ by 0.03 in mean (0.931 and 0.897), about the size of the average gain here, so the per-cell table is the honest claim, not the mean.
 
 | Cell | none | full plugin with hooks | diff |
 |---|---|---|---|
@@ -111,10 +117,12 @@ Pooled from the decomposition sweep (3 reps) and the confirmation sweep (6 reps)
 | tests-js | 0.96 [0.94-1.00] | 0.75 [0.00-1.00] | -0.21 |
 | unslop-py | 0.86 [0.83-0.92] | 0.82 [0.78-0.92] | -0.04 |
 | unslop-js | 0.90 [0.83-0.92] | 0.87 [0.83-0.92] | -0.02 |
-| review, feature, refactor (6 cells) | 0.99 to 1.00 | 0.99 to 1.00 | 0.00 |
-| mean of 12 cells | 0.950 | 0.949 | -0.001 |
+| refactor-py | 0.79 [0.66-0.86] | 0.91 [0.83-1.00] | +0.13 |
+| refactor-js | 0.72 [0.56-1.00] | 0.92 [0.71-1.00] | +0.20 |
+| review, feature (4 cells) | 0.99 to 1.00 | 0.99 to 1.00 | 0.00 |
+| mean of 12 cells | 0.908 | 0.935 | +0.027 |
 
-Tokens per run are about +30% (118k to 155k in the confirmation sweep alone, cost $0.0074 to $0.0097). Verdict on Claude haiku: the plugin gains in the two fix cells, loses a little on unslop and loses on tests-js, and averages out even, while spending about a third more tokens, mostly where there is no headroom. This does not pass the gate as a clean win on Claude, which is why the hook was briefly made opt-in. The newer core above passed the same gate and the hook is on again.
+Tokens per run are about +30% (118k to 155k in the confirmation sweep alone, cost $0.0074 to $0.0097). Verdict on Claude haiku: the plugin gains in the two fix cells and the two refactor cells, loses a little on unslop and loses on tests-js, and averages +0.03 (before re-scoring it averaged out even, because refactor sat at 1.00 for both), while spending about a third more tokens, much of it where there is no headroom. This does not pass the gate as a clean win on Claude, which is why the hook was briefly made opt-in. The newer core above passed the same gate and the hook is on again.
 
 The two tests-js zeros (2 of 9 hooked runs, 0 of 9 without a plugin) were read directly. In both, the model asserted something the documentation says and the reference code does not do: a split of -5 into 2 parts "sums to the total" (documented, but the code returns parts summing to -6), and two calls on the same calendar day with a limit of 1 (documented as "per calendar day", but the code compares exact timestamps). So the core's doc-first rule collided with two places where the fixture's reference code deviates from its own comments; the no-plugin arm avoided them by not testing there. A real user would see this as the test finding a real bug, but the grader scores it zero. This is a reading of two failures, not a controlled test. The fixture is left as is so earlier results stay comparable.
 

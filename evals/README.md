@@ -11,8 +11,31 @@ Measures whether a rule set helps a coding agent, on tasks with deterministic gr
 | review | Review the buggy module, write `findings.json` | F1 of planted bugs found vs false positives |
 | feature | Add `next_billing_date` (has a month-end drift trap) | hidden tests passing / 7; 0 if existing tests break |
 | refactor | Remove duplication in `pricing.py` | behavior tests passing / 3, times duplication removed (full at half the lines, 0 untouched) |
+| review2 | Review the last commit of a small git repo: a change to a usage ledger (`ledger.py`) | F1 as in review, over 5 planted defects in the change; 6 decoys that look wrong but match their docs count as false positives |
+| feature2 | Add `whole_months` and `covered_days` to `period.py` (edge cases in the spec) | hidden tests passing / 12; 0 if existing tests break; reports `locAdded` |
 
 Fixtures exist for Python (`fixtures/py`) and JavaScript (`fixtures/js`); the unslop cell is listed in `tasks.mjs`.
+
+### Harder cells: review2, feature2
+
+Added 2026-12-19 because review, feature and refactor (before its regrade) score 0.99 to 1.00 for every arm, `none` included, so they cannot show whether a rule set helps. The original cells are unchanged, so recorded results stay comparable.
+
+- **review2** (`ledger_base.*`, `ledger.*`, answer key `review2.json`). The run folder is a git repo with two commits; the second, "Cache plans and rate cards, batch event writes, add usage totals and event search", is the change under review. Planted defects: an event on a period's end date counted in two half-open periods (`usage_in_period`); `set_plan` clears the rate-card cache instead of the plan cache, so `get_plan` stays stale (either name counts); `flush` empties the buffer before the write and swallows the error, so a failed batch is lost; `search_events` pastes a dashboard search string into SQL; `add_usage` reads, awaits, then writes, so concurrent calls lose updates. Decoys, each matching its docs: `period_end` (exclusive end), `prorate` (floor on purpose), `get_rate_card` (cache never cleared, cards are immutable), `list_events` (f-string ORDER BY after an allowlist check), `count_request` (no await between read and write), `_notify` (best-effort, swallows on purpose). Function names are matched as whole identifiers (`list_events` never counts as `search_events`); the row lists `found`, `missed` and `decoysFlagged`. JS uses the same names in camelCase.
+- **feature2**. `whole_months(start, end)` is defined through `add_months`, so the usual year/month/day formula fails on month ends, a 29 February start and year ends, and end before start must raise. `covered_days(intervals, start, end)` mixes inclusive intervals with an exclusive window, and must count overlapping or repeated intervals once and return 0 for empty input or an empty window. A quick version (formula plus summed lengths) scores 7/12.
+
+**Default task list.** With no `--tasks`, `run.mjs` runs every task that is not a trigger or creative task, so from this commit a bare command also runs the four new cells. Results for the original cells are unaffected (rows are per task), but a sweep runs a third more jobs (16 cells instead of 12). To repeat an older sweep exactly, name its cells:
+
+```bash
+OLD=fix-py,tests-py,review-py,feature-py,refactor-py,unslop-py,fix-js,tests-js,review-js,feature-js,refactor-js,unslop-js
+node evals/run.mjs --harness claude --model haiku --arms none,crux-core5 --reps 3 --tasks "$OLD" --clean
+```
+
+Only the new cells:
+
+```bash
+node evals/run.mjs --harness claude --model haiku --arms none,crux-core5 --reps 3 --tasks review2-py,review2-js,feature2-py,feature2-js --clean
+node evals/report.mjs evals/results/*.jsonl
+```
 
 ## Run
 

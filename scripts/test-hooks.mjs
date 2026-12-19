@@ -1,6 +1,7 @@
 // Tests for the Claude hooks and the generated agy and Cursor rules. Exits non-zero on the first failure.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, unlinkSync, existsSync as ex } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coreBody, ruleText, cursorRuleText } from './sync.mjs';
@@ -14,26 +15,44 @@ check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)',
 check('cursor-rules/crux.mdc matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'cursor-rules/crux.mdc'), 'utf8') === cursorRuleText());
 
 // session-start prints exactly the core body and exits 0; with no skill file it prints nothing and still exits 0.
-const ss = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: root } });
+const SS = join(root, 'claude-hooks/session-start.mjs');
+const ssRun = (script, env) => spawnSync('node', [script], { encoding: 'utf8', env });
+const { CLAUDE_PLUGIN_ROOT: _root, CRUX_CORE: _core, ...baseEnv } = process.env;
+const ss = ssRun(SS, { ...baseEnv, CLAUDE_PLUGIN_ROOT: root });
 check('session-start exits 0', ss.status === 0);
 check('session-start prints the core body', ss.stdout.trim() === coreBody().trim());
-const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: '/nonexistent' } });
-check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '');
-const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '0', CLAUDE_PLUGIN_ROOT: root } });
+const none = ssRun(SS, { ...baseEnv, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: join(tmpdir(), 'crux-nonexistent-' + process.pid) });
+check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '' && none.stderr === '');
+const off = ssRun(SS, { ...baseEnv, CRUX_CORE: '0', CLAUDE_PLUGIN_ROOT: root });
 check('session-start is silent when CRUX_CORE=0', off.status === 0 && off.stdout === '');
-// Installed under a path with spaces, with and without CLAUDE_PLUGIN_ROOT set.
+const empty = ssRun(SS, { ...baseEnv, CRUX_CORE: '', CLAUDE_PLUGIN_ROOT: root });
+check('session-start treats an empty CRUX_CORE as on', empty.status === 0 && empty.stdout.trim() === coreBody().trim());
+// Installed under a path with spaces, with and without CLAUDE_PLUGIN_ROOT set; a CRLF checkout and a file with no front matter.
 {
   const sp = join(mkdtempSync(join(tmpdir(), 'crux hooks ')), 'plug in');
   mkdirSync(join(sp, 'claude-hooks'), { recursive: true }); mkdirSync(join(sp, 'skills', 'crux'), { recursive: true });
-  copyFileSync(join(root, 'claude-hooks/session-start.sh'), join(sp, 'claude-hooks/session-start.sh')); copyFileSync(join(root, 'skills/crux/SKILL.md'), join(sp, 'skills/crux/SKILL.md'));
-  const { CLAUDE_PLUGIN_ROOT: _, ...env } = process.env;
-  const a = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env });
-  const b = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...env, CLAUDE_PLUGIN_ROOT: sp } });
+  const script = join(sp, 'claude-hooks/session-start.mjs'), skill = join(sp, 'skills/crux/SKILL.md');
+  copyFileSync(SS, script); copyFileSync(join(root, 'skills/crux/SKILL.md'), skill);
+  const a = ssRun(script, baseEnv), b = ssRun(script, { ...baseEnv, CLAUDE_PLUGIN_ROOT: sp });
   check('session-start works from a path with spaces', a.stdout.trim() === coreBody().trim() && b.stdout.trim() === coreBody().trim());
+  writeFileSync(skill, readFileSync(join(root, 'skills/crux/SKILL.md'), 'utf8').replace(/\n/g, '\r\n'));
+  check('session-start reads a CRLF checkout', ssRun(script, baseEnv).stdout.trim() === coreBody().trim());
+  writeFileSync(skill, '# no front matter\n');
+  const nf = ssRun(script, baseEnv);
+  check('session-start prints nothing for a skill file without front matter', nf.status === 0 && nf.stdout === '');
   rmSync(dirname(sp), { recursive: true, force: true });
 }
+// Every hook runs as `node <script>` in exec form: no shell, so the same entry works on Linux, macOS and Windows.
+{
+  const cfg = JSON.parse(readFileSync(join(root, 'claude-hooks/hooks.json'), 'utf8')).hooks;
+  const entries = Object.values(cfg).flatMap(groups => groups.flatMap(g => g.hooks));
+  check('every hook is exec form: command "node", args [one script under ${CLAUDE_PLUGIN_ROOT}/claude-hooks/] that exists',
+    entries.length === 3 && entries.every(h => h.type === 'command' && h.command === 'node' && Array.isArray(h.args) && h.args.length === 1 &&
+      h.args[0].startsWith('${CLAUDE_PLUGIN_ROOT}/claude-hooks/') && ex(join(root, h.args[0].slice('${CLAUDE_PLUGIN_ROOT}/'.length)))));
+}
 
-// guard: [command, shouldAsk]
+// guard: [command, shouldAsk]. nest() wraps a command in n levels of bash -c "...".
+const nest = (cmd, n) => { for (let i = 0; i < n; i++) cmd = 'bash -c "' + cmd.replace(/[\\"$`]/g, '\\$&') + '"'; return cmd; };
 const CASES = [
   ['git push --force origin main', true], ['git push -f', true], ['git push --force-with-lease', true], ['git push origin feature', false],
   ['git reset --hard HEAD~1', true], ['git reset --soft HEAD~1', false], ['git clean -fd', true], ['git clean -n', false],
@@ -86,6 +105,20 @@ const CASES = [
   ['rm -rf C:/', true], ['rm -rf C:/Users/me/proj/build', false], ['git branch -Df old', true],
   ['psql -c "truncate users"', true], ['mysql -e "SELECT TRUNCATE(1.5, 0)"', false],
   ['mongosh --eval "db.dropDatabase()"', true], ['mongosh app --eval "db.users.drop()"', true], ['mongosh --eval "db.users.find()"', false],
+  // second gap pass: database tools, long wrapper options, scripts run per input, cd to a system folder, deep nesting, cloud and registry deletes
+  ['dropdb mydb', true], ['dropuser bob', true], ['mysqladmin -u root -f drop mydb', true], ['redis-cli FLUSHALL', true], ['redis-cli -h db -n 2 flushdb', true],
+  ['createdb mydb', false], ['dropdb --help', false], ['mysqladmin status', false], ['redis-cli GET x', false],
+  ['sudo --user root rm -rf /', true], ['env --unset X rm -rf /', true], ['timeout --signal KILL 5 git reset --hard', true],
+  ['sudo --user root ls', false], ['env --unset X npm test', false],
+  ["xargs sh -c 'rm -rf {}'", true], ["find . -exec sh -c 'rm -rf \"$1\"' _ {} \\;", true], ["find . -type d -execdir bash -c 'rm -rf \"$1/tmp\"' _ {} +", true],
+  ["xargs sh -c 'echo {}'", false], ["find . -exec sh -c 'echo \"$1\"' _ {} \\;", false],
+  ['cd / && rm -rf usr', true], ['cd /home && rm -rf alice', true], ['cd / && rm -rf -- usr', true],
+  ['cd build && rm -rf dist', false], ['cd /tmp && rm -rf build', false], ['cd ~ && rm -rf projects/old', false], ['cd "$DIR" && rm -rf x', false],
+  [nest('rm -rf /', 6), true], [nest('ls', 6), false], [nest('ls', 9), true], ['git checkout HEAD~3 -- src/', true],
+  ['aws s3 rm s3://b --recursive', true], ['aws --profile prod s3 rb s3://b --force', true], ['gsutil -m rm -r gs://b', true], ['gcloud storage rm --recursive gs://b', true],
+  ['gcloud projects delete p', true], ['az group delete -n rg', true], ['heroku apps:destroy myapp', true], ['npm unpublish pkg@1.0.0', true],
+  ['aws s3 ls', false], ['aws s3 rm s3://b/key', false], ['gsutil ls gs://b', false], ['gcloud projects list', false], ['az group list', false],
+  ['heroku apps:info', false], ['npm unpublish --dry-run pkg', false], ['npm publish', false], ['cargo yank --version 1.0.0 foo', false],
 ];
 for (const [cmd, want] of CASES) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8' });
@@ -95,7 +128,7 @@ for (const [cmd, want] of CASES) {
 const ssMatcher = JSON.parse(readFileSync(join(root, 'claude-hooks/hooks.json'), 'utf8')).hooks.SessionStart[0].matcher;
 check('SessionStart covers startup, resume, clear, compact and fork', ['startup', 'resume', 'clear', 'compact', 'fork'].every(s => ssMatcher.split('|').includes(s)));
 // guard stays fast on pathological input (a token that keeps growing used to be re-scanned on every redirect character).
-for (const cmd of ['a>&'.repeat(200000), '>&'.repeat(500000), 'x '.repeat(1000000)]) {
+for (const cmd of ['a>&'.repeat(200000), '>&'.repeat(500000), 'x '.repeat(1000000), 'find . ' + '-exec '.repeat(300000), 'cd /; ' + 'cd a; rm -rf x; '.repeat(100000)]) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8', timeout: 5000 });
   check(`guard finishes in under 5s on ${cmd.length} chars of ${JSON.stringify(cmd.slice(0, 6))}...`, r.status === 0);
 }
@@ -105,8 +138,6 @@ for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":
 }
 
 // loop nudge: silent for two identical failures, one note on the third, silent after; other errors and sessions count separately; bad input is silent.
-import { unlinkSync, existsSync as ex } from 'node:fs';
-import { tmpdir } from 'node:os';
 const sid = 'crux-test-' + process.pid;
 const fail = (cmd, error, session = sid, extra = {}) => spawnSync('node', [join(root, 'claude-hooks/loop.mjs')], { encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', session_id: session, tool_input: { command: cmd }, error, ...extra }) });
 const out = r => r.stdout;

@@ -8,6 +8,8 @@ const rows = process.argv.slice(2).flatMap(f => readFileSync(f, 'utf8').trim().s
 const words = t => new Set((String(t).toLowerCase().match(/[a-zÀ-ɏ][a-zÀ-ɏ'-]+/g) || []).filter(w => w.length > 2));
 const jac = (a, b) => { const i = [...a].filter(x => b.has(x)).length; return i / (a.size + b.size - i || 1); };
 const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+// Fewer than two answers has no pairwise similarity, and no answers has no rates: print n/a rather than NaN.
+const fmt = x => (Number.isFinite(x) ? x.toFixed(2) : 'n/a');
 const hue = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 0; const d = mx - mn; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return ((h * 60) + 360) % 360; };
 
 const groups = {};
@@ -26,7 +28,7 @@ for (const [key, arms] of Object.entries(groups)) {
     const stock = mean(ans.map(r => +b.stock.some(s => words(r.answer).has(s))));
     const fired = [...new Set(rs.flatMap(r => r.skillsUsed || []))].join(',') || '-';
     const uniq = new Set(ans.map(r => r.answer.trim().toLowerCase())).size;
-    console.log(arm.padEnd(26) + String(rs.length).padEnd(3) + mean(rs.map(r => r.score)).toFixed(2).padEnd(7) + mean(sims).toFixed(2).padEnd(7) + keyUse.toFixed(2).padEnd(11) + stock.toFixed(2).padEnd(7) + fired.slice(0, 20).padEnd(21) + Math.round(mean(rs.map(r => r.tokens || 0))) + `   (${uniq}/${ans.length} distinct)`);
+    console.log(arm.padEnd(26) + String(rs.length).padEnd(3) + fmt(mean(rs.map(r => r.score))).padEnd(7) + fmt(mean(sims)).padEnd(7) + fmt(keyUse).padEnd(11) + fmt(stock).padEnd(7) + fired.slice(0, 20).padEnd(21) + Math.round(mean(rs.map(r => r.tokens || 0))) + `   (${uniq}/${ans.length} distinct)`);
   }
   if (key.endsWith('creative-poster')) for (const [arm, rs] of Object.entries(arms)) {
     const hs = rs.flatMap(r => { try { return JSON.parse(r.answer.replace(/^```(?:json)?|```$/gm, '')).palette.map(hue); } catch { return []; } });

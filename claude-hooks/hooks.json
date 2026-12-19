@@ -7,7 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/claude-hooks/session-start.sh\"",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/claude-hooks/session-start.mjs"],
             "timeout": 10
           }
         ]
@@ -19,7 +20,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/claude-hooks/guard.mjs\"; fi",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/claude-hooks/guard.mjs"],
             "timeout": 10
           }
         ]
@@ -31,7 +33,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/claude-hooks/loop.mjs\"; fi",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/claude-hooks/loop.mjs"],
             "timeout": 10
           }
         ]
