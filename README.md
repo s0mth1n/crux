@@ -74,7 +74,7 @@ You can add context after the slash command, for example `/crux:design the cache
 - **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables, infrastructure teardown and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
 - **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
 
-`node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
+All three run as `node <script>` with no shell, so they work the same on Linux, macOS and Windows (Git Bash not needed). They need Node 18 or later on `PATH` and Claude Code 2.1.139 or later; without Node each hook shows a "hook failed" notice and the session carries on without it. `node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
 
 ## When something goes wrong
 
