@@ -16,6 +16,10 @@ jobs:
           claude plugin validate . --strict
         env:
           DISABLE_AUTOUPDATER: '1'
+      - name: install smoke test (marketplace add, install, skills listed, SessionStart injects the core; no sign-in)
+        run: HOME="$RUNNER_TEMP/smoke-home" node scripts/smoke-install.mjs
+        env:
+          DISABLE_AUTOUPDATER: '1'
       - name: grader self-test
         run: node evals/selftest.mjs
         env:

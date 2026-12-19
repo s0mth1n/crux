@@ -111,6 +111,7 @@ rules/crux.md          always-on rule (Antigravity), generated from skills/crux
 cursor-rules/crux.mdc  always-on rule (Cursor), generated from skills/crux
 skills/<name>/SKILL.md 23 skills: the core plus 22 toolkit skills (17 auto, 5 typed-only)
 scripts/check.mjs      versions, limits, no tool or language names, hook tests, validators
+scripts/smoke-install.mjs  installs crux from this repo into a temp HOME and checks skills and the core load
 evals/                 eval harness, tasks and raw results (evals/README.md)
 docs/EVIDENCE.md       results and rule provenance
 CREDITS.md             what each skill drew on
