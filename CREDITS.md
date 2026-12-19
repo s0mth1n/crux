@@ -102,6 +102,7 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-spec` | mattpocock [to-spec](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec) (synthesize the discussion into a spec), superpowers [brainstorming](https://github.com/obra/superpowers/tree/main/skills/brainstorming) (settle what is wanted before building) |
 | `crux-tdd` | mattpocock [tdd](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) (test at the public boundary, vertical slices, red before green, expected values from an independent source, fakes only at true edges), superpowers [test-driven-development](https://github.com/obra/superpowers/tree/main/skills/test-driven-development) |
 | `crux-migrate` | pstack [migrate callers then delete legacy APIs](https://github.com/backnotprop/pstack/tree/main/skills/principle-migrate-callers-then-delete-legacy-apis) (change callers and delete the old form together when no one outside depends on it), mattpocock [to-tickets](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets) (expand, migrate in batches, contract for wide changes) |
+| `crux-stretch` | DannyMac180 [be-delusional](https://github.com/DannyMac180/skills/tree/main/be-delusional) (same-axis order-of-magnitude target, a hard invariant, a proof bar, an honest floor; the idea credits Lauren Tan's post), rewritten in our own words |
 
 ## gstack
 
