@@ -21,12 +21,16 @@ const manifests = ['.claude-plugin/plugin.json', '.antigravity-plugin/plugin.jso
 const versions = new Map(manifests.map(m => [m, JSON.parse(read(m)).version]));
 if (new Set(versions.values()).size !== 1) fail(`version mismatch: ${[...versions].map(([k, v]) => `${k}=${v}`).join(', ')}`);
 
-// 2. Marketplaces point at a real plugin root.
+// 2. Marketplaces point at a real plugin root, under the plugin's own name, at its version when they give one.
+const plugin = JSON.parse(read('.claude-plugin/plugin.json'));
 for (const mp of ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json']) {
   for (const p of JSON.parse(read(mp)).plugins) {
     if (!existsSync(join(root, p.source, 'skills'))) fail(`${mp}: source ${p.source} has no skills/`);
+    if (p.name !== plugin.name) fail(`${mp}: plugin name "${p.name}" is not "${plugin.name}"`);
+    if (p.version != null && p.version !== plugin.version) fail(`${mp}: version ${p.version} is not ${plugin.version}`);
   }
 }
+for (const m of manifests) { const n = JSON.parse(read(m)).name; if (n !== plugin.name) fail(`${m}: name "${n}" is not "${plugin.name}"`); }
 
 // 3. Skills: frontmatter, size, word budget, no harness-specific tool names in the body.
 // Skills are general: no language, framework or test-runner names in the text (git and PR skills are about git by design).
@@ -53,11 +57,21 @@ for (const dir of readdirSync(join(root, 'skills'))) {
   if (sn) fail(`${rel}: names a language or stack (${sn[0]}); skills must stay general`);
 }
 
+// 4. The README's skill table names exactly the skills that exist, and every "<n> on-demand" count matches them.
+const skillDirs = readdirSync(join(root, 'skills')).filter(d => statSync(join(root, 'skills', d)).isDirectory());
+const readme = read('README.md');
+const listed = new Set([...readme.matchAll(/\/crux:([\w-]+)`/g)].map(x => x[1]));
+for (const n of listed) if (!skillDirs.includes(n)) fail(`README.md names /crux:${n}, but skills/${n} does not exist`);
+for (const d of skillDirs) if (!listed.has(d)) fail(`README.md skill table is missing /crux:${d}`);
+for (const f of ['README.md', ...manifests, '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json']) {
+  for (const x of read(f).matchAll(/(\d+) on-demand/g)) if (+x[1] !== skillDirs.length - 1) fail(`${f}: says ${x[1]} on-demand skills, skills/ has ${skillDirs.length - 1} besides crux`);
+}
+
 if (descTotal > DESC_WORDS_TOTAL) fail(`skill descriptions total ${descTotal} words, max ${DESC_WORDS_TOTAL}`);
 if (descAuto > DESC_WORDS_AUTO) fail(`auto-invocable descriptions total ${descAuto} words, max ${DESC_WORDS_AUTO}`);
 console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL} (auto-invocable ${descAuto} / ${DESC_WORDS_AUTO})`);
 
-// 4. The harnesses' own validators, when installed.
+// 5. The harnesses' own validators, when installed.
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
 const ht = run('node', ['scripts/test-hooks.mjs']);
 if (ht.status !== 0) fail(`hook tests: ${(ht.stderr || ht.stdout).trim().split('\n').slice(0, 3).join(' | ')}`);

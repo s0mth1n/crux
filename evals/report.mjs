@@ -22,10 +22,14 @@ for (const [h, hr] of Object.entries(by(r => `${r.harness}/${r.model}/${r.mode |
       if (a === 'none') continue;
       const cells = [...new Set(ar.map(r => r.task))].filter(t => base.some(b => b.task === t));
       const A = ar.filter(r => cells.includes(r.task) && r.tokens), B = base.filter(r => cells.includes(r.task));
-      if (!A.length || !B.length) continue;
-      const ds = mean(A.map(r => r.score)) - mean(B.map(r => r.score)), dt = mean(A.map(r => r.tokens)) / mean(B.map(r => r.tokens)) - 1;
-      const dout = mean(A.map(r => r.outTokens || 0)) / (mean(B.map(r => r.outTokens || 0)) || 1) - 1;
-      console.log(`  ${a.padEnd(16)} ${(ds >= 0 ? '+' : '') + ds.toFixed(3)}  ${(dt >= 0 ? '+' : '') + (dt * 100).toFixed(0)}%  ${(dout >= 0 ? '+' : '') + (dout * 100).toFixed(0)}%  ${dt > 0.005 ? (ds / (dt * 10)).toFixed(3) : 'n/a'}   (mean ${Math.round(mean(A.map(r => r.tokens)))} vs ${Math.round(mean(B.map(r => r.tokens)))} tokens)`);
+      // Each cell weighs the same on both sides (mean of per-cell means): pooling rows let an arm with more reps of an easy
+      // cell look better or cheaper than 'none' on cells it was never better at.
+      const both = cells.filter(t => A.some(r => r.task === t));
+      if (!both.length) continue;
+      const cm = (rs, f) => mean(both.map(t => mean(rs.filter(r => r.task === t).map(f))));
+      const ds = cm(A, r => r.score) - cm(B, r => r.score), dt = cm(A, r => r.tokens) / cm(B, r => r.tokens) - 1;
+      const dout = cm(A, r => r.outTokens || 0) / (cm(B, r => r.outTokens || 0) || 1) - 1;
+      console.log(`  ${a.padEnd(16)} ${(ds >= 0 ? '+' : '') + ds.toFixed(3)}  ${(dt >= 0 ? '+' : '') + (dt * 100).toFixed(0)}%  ${(dout >= 0 ? '+' : '') + (dout * 100).toFixed(0)}%  ${dt > 0.005 ? (ds / (dt * 10)).toFixed(3) : 'n/a'}   (mean ${Math.round(cm(A, r => r.tokens))} vs ${Math.round(cm(B, r => r.tokens))} tokens)`);
     }
   }
   const cost = hr.reduce((s, r) => s + (r.cost || 0), 0); if (cost) console.log(`total cost $${cost.toFixed(2)} over ${hr.length} runs`);

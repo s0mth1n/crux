@@ -23,7 +23,7 @@ node evals/report.mjs evals/results/*.jsonl
 node evals/rescore.mjs evals/results/*.jsonl > /tmp/rescored.jsonl   # apply the current graders to old rows where possible
 ```
 
-`CRUX_EVAL_WORK` sets the scratch folder for run directories.
+`CRUX_EVAL_WORK` sets the scratch folder for run directories. Run directories are kept for inspection (each row's `dir`); pass `--clean` to delete each one once its row is written, so long sweeps don't fill the disk. `--j N` runs N jobs at once.
 
 ## Near-miss trigger cases
 

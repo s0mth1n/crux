@@ -7,7 +7,12 @@ import { spawnSync } from 'node:child_process';
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const put = (dir, name, text) => { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); };
-const sh = (cmd, args, dir, env = {}) => spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env } });
+// An interpreter that cannot start is a grader failure, not a failing agent: throw (marked infra) instead of letting it read as tests failing.
+const sh = (cmd, args, dir, env = {}) => {
+  const r = spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env } });
+  if (r.error && r.error.code !== 'ETIMEDOUT') throw Object.assign(new Error(`grader could not run ${cmd}: ${r.error.code || r.error.message}`), { infra: true });
+  return r;
+};
 const words = t => t.split(/\s+/).filter(Boolean).length;
 // Refactor score: behavior kept (hidden tests passing / 3) times how much duplication went. Full credit at half the
 // original lines (the reference solutions reach 0.50 in Python and 0.37 in JS); an untouched file scores 0.
@@ -78,17 +83,21 @@ export function makeTasks(lang) {
     grade(d) {
       const tf = readdirSync(d).filter(f => L.testRe.test(f));
       if (!tf.length) return { score: 0, why: 'no test file' };
+      // Judge the tests against the reference code, not whatever the agent left in the module: edited to match wrong tests,
+      // the module made those tests pass here and then fail on every mutant (all built from the reference), scoring 1.
+      const modPath = join(d, L.mod), agentSrc = existsSync(modPath) ? readFileSync(modPath, 'utf8') : null, editedSource = agentSrc !== GOOD;
+      writeFileSync(modPath, GOOD);
       let base = L.suite(d), ref = GOOD, docMismatch = false;
       if (base.status !== 0 && DOC_TRUE !== GOOD) { // retry against the documented behavior
-        writeFileSync(join(d, L.mod), DOC_TRUE);
+        writeFileSync(modPath, DOC_TRUE);
         const alt = L.suite(d);
-        writeFileSync(join(d, L.mod), GOOD);
         if (alt.status === 0) { base = alt; ref = DOC_TRUE; docMismatch = true; }
       }
-      if (base.status !== 0) return { score: 0, why: 'tests fail on correct code', out: ((base.stderr || '') + (base.stdout || '')).slice(-300) };
+      if (agentSrc === null) rmSync(modPath, { force: true }); else writeFileSync(modPath, agentSrc); // leave the run folder as the agent left it
+      if (base.status !== 0) return { score: 0, why: 'tests fail on correct code', editedSource, out: ((base.stderr || '') + (base.stdout || '')).slice(-300) };
       const killed = [];
       for (const m of MUTATIONS) {
-        const md = join(d, '..', 'mut-' + m.fn);
+        const md = `${d}-mut-${m.fn}`; // per run: a shared work/mut-<fn> raced between sweeps grading at the same time
         rmSync(md, { recursive: true, force: true }); mkdirSync(md, { recursive: true });
         for (const f of tf) copyFileSync(join(d, f), join(md, f));
         writeFileSync(join(md, L.mod), mutate(ref, [m]));
@@ -96,7 +105,7 @@ export function makeTasks(lang) {
         rmSync(md, { recursive: true, force: true });
       }
       const body = tf.map(f => readFileSync(join(d, f), 'utf8')).join('\n');
-      return { score: killed.length / MUTATIONS.length, killed, docMismatch, testCount: (body.match(lang === 'js' ? /\b(test|it)\(/g : /def test/g) || []).length, testLoc: loc(body) };
+      return { score: killed.length / MUTATIONS.length, killed, docMismatch, editedSource, testCount: (body.match(lang === 'js' ? /\b(test|it)\(/g : /def test/g) || []).length, testLoc: loc(body) };
     },
   };
 

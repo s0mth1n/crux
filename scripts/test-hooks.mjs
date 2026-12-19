@@ -1,13 +1,13 @@
 // Tests for the Claude hooks and the generated agy rule. Exits non-zero on the first failure.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coreBody, ruleText } from './sync.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-let bad = 0;
-const check = (name, ok) => { if (!ok) { bad++; console.error('FAIL ' + name); } };
+let bad = 0, checks = 0;
+const check = (name, ok) => { checks++; if (!ok) { bad++; console.error('FAIL ' + name); } };
 
 // agy rule is generated from the core skill and must not drift.
 check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'rules/crux.md'), 'utf8') === ruleText());
@@ -20,6 +20,17 @@ const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { en
 check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '');
 const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '0', CLAUDE_PLUGIN_ROOT: root } });
 check('session-start is silent when CRUX_CORE=0', off.status === 0 && off.stdout === '');
+// Installed under a path with spaces, with and without CLAUDE_PLUGIN_ROOT set.
+{
+  const sp = join(mkdtempSync(join(tmpdir(), 'crux hooks ')), 'plug in');
+  mkdirSync(join(sp, 'claude-hooks'), { recursive: true }); mkdirSync(join(sp, 'skills', 'crux'), { recursive: true });
+  copyFileSync(join(root, 'claude-hooks/session-start.sh'), join(sp, 'claude-hooks/session-start.sh')); copyFileSync(join(root, 'skills/crux/SKILL.md'), join(sp, 'skills/crux/SKILL.md'));
+  const { CLAUDE_PLUGIN_ROOT: _, ...env } = process.env;
+  const a = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env });
+  const b = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...env, CLAUDE_PLUGIN_ROOT: sp } });
+  check('session-start works from a path with spaces', a.stdout.trim() === coreBody().trim() && b.stdout.trim() === coreBody().trim());
+  rmSync(dirname(sp), { recursive: true, force: true });
+}
 
 // guard: [command, shouldAsk]
 const CASES = [
@@ -106,7 +117,16 @@ check('loop: fourth is silent again', out(r4) === '');
 check('loop: a different error does not count toward the loop', out(fail('make test', 'Exit code 1\nsomething else')) === '' && out(fail('make test', 'Exit code 1\nsomething else')) === '');
 check('loop: another session counts separately', out(fail('make test', E, sid + '-b')) === '');
 check('loop: interrupts and bad input are silent and exit 0', out(fail('x', E, sid + '-c', { is_interrupt: true })) === '' && spawnSync('node', [join(root, 'claude-hooks/loop.mjs')], { input: 'not json' }).status === 0);
-for (const suffix of ['', '-b', '-c']) { const f = join(tmpdir(), `crux-loop-${sid}${suffix}.json`); if (ex(f)) unlinkSync(f); }
+// A corrupt state file (say, torn by two failures at once) must not switch the nudge off; a long session's file stays bounded.
+const stateOf = suffix => join(tmpdir(), `crux-loop-${sid}${suffix}.json`);
+writeFileSync(stateOf('-d'), '{"half":');
+const d3 = [1, 2, 3].map(() => fail('make test', E, sid + '-d'));
+check('loop: a corrupt state file starts over and still nudges on the third failure', out(d3[0]) === '' && out(d3[1]) === '' && /failed 3 times/.test(out(d3[2])));
+writeFileSync(stateOf('-e'), JSON.stringify(Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`cmd ${'x'.repeat(i % 50)}${i}\u0000err`, 1]))));
+fail('make test', E, sid + '-e');
+const kept = JSON.parse(readFileSync(stateOf('-e'), 'utf8'));
+check('loop: the state file keeps a bounded number of recent signatures', Object.keys(kept).length <= 200 && Object.keys(kept).some(k => k.startsWith('make test')));
+for (const suffix of ['', '-b', '-c', '-d', '-e']) { const f = stateOf(suffix); if (ex(f)) unlinkSync(f); }
 
-console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 18} checks)`);
+console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${checks} checks)`);
 process.exit(bad ? 1 : 0);
