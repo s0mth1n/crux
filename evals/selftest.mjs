@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Grader self-test: each grader must score the untouched scaffold low and a known-good solution high.
-import { mkdtempSync, writeFileSync, readFileSync, appendFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { TASKS } from './tasks.mjs';
 
 const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'py');
 const work = process.env.CRUX_EVAL_WORK || tmpdir();
+mkdirSync(work, { recursive: true });
 const fresh = id => { const d = mkdtempSync(join(work, `selftest-${id}-`)); TASKS[id].setup(d); return d; };
 const read = f => readFileSync(join(FX, f), 'utf8');
 
@@ -80,6 +82,7 @@ const cases = [
   ['fix-py', 'solution', d => writeFileSync(join(d, 'period.py'), read('period.py')), s => s.score === 1],
   ['tests-py', 'scaffold', d => {}, s => s.score === 0],
   ['tests-py', 'solution', d => writeFileSync(join(d, 'test_period.py'), read('hidden_period.py')), s => s.score === 1],
+  ['tests-py', 'wrong tests, module edited to match them', d => { appendFileSync(join(d, 'period.py'), '\nMARK = 1\n'); writeFileSync(join(d, 'test_period.py'), 'import unittest\nimport period\nclass T(unittest.TestCase):\n    def test_x(self): self.assertEqual(period.MARK, 1)\n'); }, s => s.score === 0 && s.editedSource],
   ['tests-py', 'always-failing tests', d => writeFileSync(join(d, 'test_period.py'), 'import unittest\nclass T(unittest.TestCase):\n    def test_x(self): self.fail()\n'), s => s.score === 0],
   ['review-py', 'scaffold', d => {}, s => s.score === 0],
   ['review-py', 'solution', d => writeFileSync(join(d, 'findings.json'), JSON.stringify(['days_in_range', 'add_months', 'month_bounds', 'overlaps', 'round_cents', 'split_cents', 'age_band', 'DailyQuota.allow', 'is_leap', 'quarter_of', 'week_start', 'percent', 'chunk', 'dedupe', 'RunningAverage.value', 'retry_delays'].map(f => ({ function: f, problem: 'x' })))), s => s.score === 1],
@@ -171,6 +174,7 @@ const jsCases = [
   ['tests-js', 'scaffold', d => {}, s => s.score === 0],
   ['tests-js', 'solution', d => writeFileSync(join(d, 'period.test.js'), JS_TESTS), s => s.score === 1],
   ['tests-js', 'asserts the docs where the code disagrees', d => writeFileSync(join(d, 'period.test.js'), JS_TESTS + JS_DOC_TESTS), s => s.score === 1 && s.docMismatch],
+  ['tests-js', 'wrong tests, module edited to match them', d => { appendFileSync(join(d, 'period.js'), '\nmodule.exports.MARK = 1;\n'); writeFileSync(join(d, 'period.test.js'), "const test = require('node:test'); test('x', () => require('node:assert').equal(require('./period.js').MARK, 1));"); }, s => s.score === 0 && s.editedSource],
   ['tests-js', 'always-failing tests', d => writeFileSync(join(d, 'period.test.js'), "require('node:test')('x', () => { throw new Error('no'); });"), s => s.score === 0],
   ['review-js', 'scaffold', d => {}, s => s.score === 0],
   ['review-js', 'solution', d => writeFileSync(join(d, 'findings.json'), JSON.stringify(JS_NAMES.map(f => ({ function: f, problem: 'x' })))), s => s.score === 1],
@@ -189,11 +193,33 @@ const jsCases = [
 cases.push(...jsCases);
 
 let bad = 0;
+const report = (ok, name, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); };
 for (const [id, name, apply, expect] of cases) {
   const d = fresh(id); apply(d);
   const s = TASKS[id].grade(d);
-  const ok = expect(s);
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${id} / ${name}: ${JSON.stringify(s).slice(0, 200)}`);
+  report(expect(s), `${id} / ${name}`, JSON.stringify(s).slice(0, 200));
+  rmSync(d, { recursive: true, force: true });
+}
+
+// A grader whose interpreter cannot start must throw (marked infra), not score the run 0 as if its tests failed.
+{
+  const d = fresh('fix-py'), path = process.env.PATH;
+  let e = null; process.env.PATH = join(d, 'no-bin');
+  try { TASKS['fix-py'].grade(d); } catch (x) { e = x; } finally { process.env.PATH = path; }
+  report(!!e?.infra, 'fix-py / no python3 on PATH is a grader infra error', String(e?.message || 'no error'));
+  rmSync(d, { recursive: true, force: true });
+}
+
+// report.mjs: the token-justification line compares per-cell means, so unequal rep counts per cell do not skew it.
+{
+  const d = mkdtempSync(join(work, 'selftest-report-')), f = join(d, 'rows.jsonl');
+  const row = (arm, task, score, tokens) => JSON.stringify({ harness: 'h', model: 'm', mode: 'instr', arm, task, score, tokens, outTokens: tokens / 10 });
+  // Per cell both arms score and spend the same; 'a' just has more reps of the cheap, easy cell.
+  const rows = [row('none', 'x', 1, 100), row('none', 'y', 0, 300), row('a', 'x', 1, 100), row('a', 'x', 1, 100), row('a', 'x', 1, 100), row('a', 'y', 0, 300)];
+  writeFileSync(f, rows.join('\n') + '\n');
+  const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'report.mjs'), f], { encoding: 'utf8' });
+  const line = (r.stdout.split('\n').find(l => /^ {2}a /.test(l)) || '').trim();
+  report(r.status === 0 && /^a\s+\+0\.000\s+\+0%\s+\+0%/.test(line), 'report / per-cell means in the token justification', line);
+  rmSync(d, { recursive: true, force: true });
 }
 process.exit(bad ? 1 : 0);
