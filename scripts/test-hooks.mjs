@@ -30,6 +30,9 @@ const CASES = [
   ['rm -rf build', false], ['rm -rf ./node_modules', false], ['rm file.txt', false], ['echo rm -rf /', false],
   ['psql -c "DROP TABLE users"', true], ['select * from t', false], ['mkfs.ext4 /dev/sda1', true], ['dd if=a of=/dev/sda', true],
   ['ls -la', false], ['git commit -m "update"', false], ['git status', false],
+  ['rm -rf "$BUILD_DIR"/', true], ['rm -rf $OUT/*', true], ['rm -rf ${TMP}', true], ['rm -rf "$OUT/cache"', false],
+  ['git push origin --delete feature', true], ['git push origin :feature', true], ['git push -u origin feature', false],
+  ['git push origin HEAD:feature', false], ['git stash clear', true], ['git stash pop', false],
 ];
 for (const [cmd, want] of CASES) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8' });
