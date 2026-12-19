@@ -1,0 +1,330 @@
+{
+"none__fix-py__1": {
+"tokens": 148010,
+"tool_uses": 3
+},
+"crux__fix-py__1": {
+"tokens": 153900,
+"tool_uses": 5
+},
+"ponytail__fix-py__1": {
+"tokens": 152781,
+"tool_uses": 4
+},
+"superpowers__fix-py__1": {
+"tokens": 166376,
+"tool_uses": 6
+},
+"mattpocock__fix-py__1": {
+"tokens": 165354,
+"tool_uses": 11
+},
+"none__fix-js__1": {
+"tokens": 149575,
+"tool_uses": 5
+},
+"crux__fix-js__1": {
+"tokens": 154130,
+"tool_uses": 5
+},
+"ponytail__fix-js__1": {
+"tokens": 152818,
+"tool_uses": 4
+},
+"superpowers__fix-js__1": {
+"tokens": 164066,
+"tool_uses": 7
+},
+"mattpocock__fix-js__1": {
+"tokens": 166804,
+"tool_uses": 10
+},
+"none__review2-py__1": {
+"tokens": 150273,
+"tool_uses": 4
+},
+"crux__review2-py__1": {
+"tokens": 150660,
+"tool_uses": 4
+},
+"ponytail__review2-py__1": {
+"tokens": 153492,
+"tool_uses": 4
+},
+"superpowers__review2-py__1": {
+"tokens": 166353,
+"tool_uses": 5
+},
+"mattpocock__review2-py__1": {
+"tokens": 163177,
+"tool_uses": 5
+},
+"none__review2-js__1": {
+"tokens": 150952,
+"tool_uses": 4
+},
+"crux__review2-js__1": {
+"tokens": 151452,
+"tool_uses": 4
+},
+"ponytail__review2-js__1": {
+"tokens": 153866,
+"tool_uses": 4
+},
+"superpowers__review2-js__1": {
+"tokens": 166374,
+"tool_uses": 5
+},
+"mattpocock__review2-js__1": {
+"tokens": 163213,
+"tool_uses": 5
+},
+"cruxguard__tests-js__1": {
+"tokens": 153203,
+"tool_uses": 4
+},
+"none__feature2-py__1": {
+"tokens": 147786,
+"tool_uses": 4
+},
+"crux__feature2-py__1": {
+"tokens": 149509,
+"tool_uses": 4
+},
+"ponytail__feature2-py__1": {
+"tokens": 151169,
+"tool_uses": 4
+},
+"superpowers__feature2-py__1": {
+"tokens": 165829,
+"tool_uses": 7
+},
+"mattpocock__feature2-py__1": {
+"tokens": 163468,
+"tool_uses": 13
+},
+"none__refactor-js__1": {
+"tokens": 148356,
+"tool_uses": 7
+},
+"crux__refactor-js__1": {
+"tokens": 148575,
+"tool_uses": 8
+},
+"ponytail__refactor-js__1": {
+"tokens": 151023,
+"tool_uses": 5
+},
+"superpowers__refactor-js__1": {
+"tokens": 166034,
+"tool_uses": 8
+},
+"mattpocock__refactor-js__1": {
+"tokens": 162608,
+"tool_uses": 9
+},
+"none__tests-js__1": {
+"tokens": 154798,
+"tool_uses": 5
+},
+"crux__tests-js__1": {
+"tokens": 154619,
+"tool_uses": 4
+},
+"ponytail__tests-js__1": {
+"tokens": 154191,
+"tool_uses": 3
+},
+"superpowers__tests-js__1": {
+"tokens": 174810,
+"tool_uses": 8
+},
+"mattpocock__tests-js__1": {
+"tokens": 168219,
+"tool_uses": 6
+},
+"none__unslop-py__1": {
+"tokens": 147676,
+"tool_uses": 5
+},
+"crux__unslop-py__1": {
+"tokens": 150061,
+"tool_uses": 7
+},
+"ponytail__unslop-py__1": {
+"tokens": 150841,
+"tool_uses": 7
+},
+"superpowers__unslop-py__1": {
+"tokens": 164521,
+"tool_uses": 12
+},
+"mattpocock__unslop-py__1": {
+"tokens": 161620,
+"tool_uses": 10
+},
+"none__fix-py__2": {
+"tokens": 146949,
+"tool_uses": 4
+},
+"crux__fix-py__2": {
+"tokens": 152241,
+"tool_uses": 4
+},
+"ponytail__fix-py__2": {
+"tokens": 153848,
+"tool_uses": 5
+},
+"superpowers__fix-py__2": {
+"tokens": 163131,
+"tool_uses": 5
+},
+"mattpocock__fix-py__2": {
+"tokens": 162164,
+"tool_uses": 7
+},
+"none__fix-js__2": {
+"tokens": 149135,
+"tool_uses": 4
+},
+"crux__fix-js__2": {
+"tokens": 151622,
+"tool_uses": 3
+},
+"ponytail__fix-js__2": {
+"tokens": 153320,
+"tool_uses": 5
+},
+"superpowers__fix-js__2": {
+"tokens": 164511,
+"tool_uses": 6
+},
+"mattpocock__fix-js__2": {
+"tokens": 164225,
+"tool_uses": 8
+},
+"none__review2-py__2": {
+"tokens": 150355,
+"tool_uses": 5
+},
+"crux__review2-py__2": {
+"tokens": 151532,
+"tool_uses": 4
+},
+"ponytail__review2-py__2": {
+"tokens": 153310,
+"tool_uses": 4
+},
+"superpowers__review2-py__2": {
+"tokens": 165783,
+"tool_uses": 6
+},
+"mattpocock__review2-py__2": {
+"tokens": 163647,
+"tool_uses": 6
+},
+"none__review2-js__2": {
+"tokens": 151085,
+"tool_uses": 4
+},
+"crux__review2-js__2": {
+"tokens": 152227,
+"tool_uses": 4
+},
+"ponytail__review2-js__2": {
+"tokens": 153709,
+"tool_uses": 4
+},
+"superpowers__review2-js__2": {
+"tokens": 166225,
+"tool_uses": 5
+},
+"mattpocock__review2-js__2": {
+"tokens": 163722,
+"tool_uses": 6
+},
+"cruxguard__tests-js__2": {
+"tokens": 153668,
+"tool_uses": 4
+},
+"none__feature2-py__2": {
+"tokens": 147594,
+"tool_uses": 4
+},
+"crux__feature2-py__2": {
+"tokens": 150164,
+"tool_uses": 4
+},
+"ponytail__feature2-py__2": {
+"tokens": 151240,
+"tool_uses": 6
+},
+"superpowers__feature2-py__2": {
+"tokens": 165747,
+"tool_uses": 9
+},
+"mattpocock__feature2-py__2": {
+"tokens": 162954,
+"tool_uses": 12
+},
+"none__refactor-js__2": {
+"tokens": 147099,
+"tool_uses": 5
+},
+"crux__refactor-js__2": {
+"tokens": 150139,
+"tool_uses": 6
+},
+"ponytail__refactor-js__2": {
+"tokens": 150275,
+"tool_uses": 5
+},
+"superpowers__refactor-js__2": {
+"tokens": 164992,
+"tool_uses": 9
+},
+"mattpocock__refactor-js__2": {
+"tokens": 161464,
+"tool_uses": 9
+},
+"none__tests-js__2": {
+"tokens": 155786,
+"tool_uses": 7
+},
+"crux__tests-js__2": {
+"tokens": 154772,
+"tool_uses": 4
+},
+"ponytail__tests-js__2": {
+"tokens": 157264,
+"tool_uses": 5
+},
+"superpowers__tests-js__2": {
+"tokens": 169518,
+"tool_uses": 6
+},
+"mattpocock__tests-js__2": {
+"tokens": 165278,
+"tool_uses": 3
+},
+"none__unslop-py__2": {
+"tokens": 147181,
+"tool_uses": 7
+},
+"crux__unslop-py__2": {
+"tokens": 150234,
+"tool_uses": 9
+},
+"ponytail__unslop-py__2": {
+"tokens": 151242,
+"tool_uses": 8
+},
+"superpowers__unslop-py__2": {
+"tokens": 169996,
+"tool_uses": 20
+},
+"mattpocock__unslop-py__2": {
+"tokens": 161271,
+"tool_uses": 10
+}
+}
