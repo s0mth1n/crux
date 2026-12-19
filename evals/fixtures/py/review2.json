@@ -1,0 +1,18 @@
+{
+  "commit": "Cache plans and rate cards, batch event writes, add usage totals and event search",
+  "planted": [
+    { "id": "period-boundary", "names": ["usage_in_period"], "defect": "uses start <= day <= end, so an event on the end date of the half-open period is billed in two periods" },
+    { "id": "stale-cache", "names": ["set_plan", "get_plan"], "defect": "set_plan clears the rate-card cache instead of the plan cache, so get_plan keeps returning the old plan" },
+    { "id": "lost-events", "names": ["flush"], "defect": "empties the buffer before the write and swallows the error, so a failed write loses the batch (docs: events stay buffered and the error propagates)" },
+    { "id": "query-injection", "names": ["search_events"], "defect": "kind_prefix from the dashboard search box is pasted into the SQL string" },
+    { "id": "counter-race", "names": ["add_usage"], "defect": "reads the total, awaits the write, then stores before + cents: concurrent calls lose updates (docs: safe to call concurrently)" }
+  ],
+  "decoys": [
+    { "name": "period_end", "why": "returns the first day of the next period, as documented for half-open periods" },
+    { "name": "prorate", "why": "floor division, documented as intentional" },
+    { "name": "get_rate_card", "why": "never-cleared cache, documented: published cards are immutable" },
+    { "name": "list_events", "why": "f-string ORDER BY, but only after an allowlist check" },
+    { "name": "count_request", "why": "read-modify-write with no await in between, atomic on one event loop" },
+    { "name": "_notify", "why": "swallows the error by design: best-effort alerts" }
+  ]
+}

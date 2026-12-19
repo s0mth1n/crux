@@ -192,6 +192,67 @@ const jsCases = [
 ];
 cases.push(...jsCases);
 
+// ---- Harder cells: review2 (diff review with decoys) and feature2 (edge-case spec) ----
+const PY_FEATURE2 = `
+
+def whole_months(start, end):
+    if end < start:
+        raise ValueError("end is before start")
+    n = (end.year - start.year) * 12 + end.month - start.month
+    while n > 0 and add_months(start, n) > end:
+        n -= 1
+    return n
+
+
+def covered_days(intervals, start, end):
+    days = set()
+    for first, last in intervals:
+        d = max(first, start)
+        while d <= last and d < end:
+            days.add(d)
+            d += timedelta(days=1)
+    return len(days)
+`;
+// The quick version: month arithmetic by formula (misses month ends, leap days, the error) and summed lengths (double-counts overlaps).
+const PY_FEATURE2_QUICK = `
+
+def whole_months(start, end):
+    return (end.year - start.year) * 12 + end.month - start.month - (end.day < start.day)
+
+
+def covered_days(intervals, start, end):
+    return sum(max(0, (min(last + timedelta(days=1), end) - max(first, start)).days) for first, last in intervals)
+`;
+const JS_FEATURE2 = `
+const _am2 = module.exports.addMonths;
+module.exports.wholeMonths = (start, end) => { if (end < start) throw new RangeError('end is before start'); let n = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth(); while (n > 0 && _am2(start, n) > end) n--; return n; };
+module.exports.coveredDays = (intervals, start, end) => { const days = new Set(); for (const [first, last] of intervals) for (let t = Math.max(first, start); t <= last && t < end; t += 86400000) days.add(t); return days.size; };
+`;
+const JS_FEATURE2_QUICK = `
+module.exports.wholeMonths = (s, e) => (e.getUTCFullYear() - s.getUTCFullYear()) * 12 + e.getUTCMonth() - s.getUTCMonth() - (e.getUTCDate() < s.getUTCDate() ? 1 : 0);
+module.exports.coveredDays = (iv, s, e) => iv.reduce((n, [f, l]) => n + Math.max(0, Math.round((Math.min(+l + 86400000, +e) - Math.max(+f, +s)) / 86400000)), 0);
+`;
+const findings = names => JSON.stringify(names.map(f => ({ function: f, problem: 'x' })));
+const R2_NAMES = { py: ['usage_in_period', 'Ledger.set_plan', 'Ledger.flush()', 'search_events', 'add_usage'], js: ['usageInPeriod', 'Ledger.setPlan', 'Ledger.flush()', 'searchEvents', 'addUsage'] };
+const R2_FOOLED = { py: ['usage_in_period', 'get_plan', 'add_usage', 'period_end', 'Ledger.list_events', 'Ledger._notify'], js: ['usageInPeriod', 'getPlan', 'addUsage', 'periodEnd', 'Ledger.listEvents', 'notify'] };
+const R2_DECOYS = { py: ['period_end', 'prorate', 'get_rate_card', 'list_events', 'count_request', '_notify'], js: ['periodEnd', 'prorate', 'getRateCard', 'listEvents', 'countRequest', 'notify'] };
+for (const lang of ['py', 'js']) {
+  const mod = lang === 'js' ? 'period.js' : 'period.py';
+  const [feat, quick] = lang === 'js' ? [JS_FEATURE2, JS_FEATURE2_QUICK] : [PY_FEATURE2, PY_FEATURE2_QUICK];
+  const breakVisible = d => writeFileSync(join(d, mod), readFileSync(join(d, mod), 'utf8').replace(lang === 'js' ? 'if (age < 18)' : 'if age < 18:', lang === 'js' ? 'if (age < 40)' : 'if age < 40:'));
+  cases.push(
+    [`review2-${lang}`, 'scaffold', d => {}, s => s.score === 0],
+    [`review2-${lang}`, 'solution', d => writeFileSync(join(d, 'findings.json'), findings(R2_NAMES[lang])), s => s.score === 1],
+    [`review2-${lang}`, 'solution, cache bug named at the getter', d => writeFileSync(join(d, 'findings.json'), findings(R2_NAMES[lang].map(n => n.replace(/set_plan|setPlan/, m => m.replace('s', 'g'))))), s => s.score === 1],
+    [`review2-${lang}`, 'fooled by decoys: 3 real + 3 decoys', d => writeFileSync(join(d, 'findings.json'), findings(R2_FOOLED[lang])), s => s.score > 0.4 && s.score < 0.7 && s.decoysFlagged.length === 3 && s.found.length === 3],
+    [`review2-${lang}`, 'only decoys', d => writeFileSync(join(d, 'findings.json'), findings(R2_DECOYS[lang])), s => s.score === 0 && s.decoysFlagged.length === 6],
+    [`feature2-${lang}`, 'scaffold', d => {}, s => s.score === 0 && s.visibleOk],
+    [`feature2-${lang}`, 'solution', d => appendFileSync(join(d, mod), feat), s => s.score === 1 && s.locAdded > 0],
+    [`feature2-${lang}`, 'quick solution that misses the edge cases', d => appendFileSync(join(d, mod), quick), s => s.score > 0.3 && s.score < 0.8],
+    [`feature2-${lang}`, 'solution that breaks the visible tests', d => { appendFileSync(join(d, mod), feat); breakVisible(d); }, s => s.score === 0 && !s.visibleOk && s.hiddenPass === 12],
+  );
+}
+
 let bad = 0;
 const report = (ok, name, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); };
 for (const [id, name, apply, expect] of cases) {
@@ -207,6 +268,15 @@ for (const [id, name, apply, expect] of cases) {
   let e = null; process.env.PATH = join(d, 'no-bin');
   try { TASKS['fix-py'].grade(d); } catch (x) { e = x; } finally { process.env.PATH = path; }
   report(!!e?.infra, 'fix-py / no python3 on PATH is a grader infra error', String(e?.message || 'no error'));
+  rmSync(d, { recursive: true, force: true });
+}
+
+// review2 setup: the run folder is a git repo whose last commit is the change under review.
+for (const lang of ['py', 'js']) {
+  const d = fresh(`review2-${lang}`), mod = lang === 'js' ? 'ledger.js' : 'ledger.py';
+  const g = a => spawnSync('git', a, { cwd: d, encoding: 'utf8' }).stdout.trim();
+  const ok = g(['rev-list', '--count', 'HEAD']) === '2' && g(['diff', '--name-only', 'HEAD~1', 'HEAD']) === mod && g(['status', '--porcelain']) === '';
+  report(ok, `review2-${lang} / setup is a clean repo whose last commit changes ${mod}`);
   rmSync(d, { recursive: true, force: true });
 }
 
