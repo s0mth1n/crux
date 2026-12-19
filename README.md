@@ -66,19 +66,19 @@ The core is on by itself; you don't call it. The skills fire when your request m
 | `crux-grill` | typed-only: be questioned until decisions are settled | `/crux:crux-grill` |
 | `crux-skill` | typed-only: write or fix an agent skill | `/crux:crux-skill` |
 
-You can add context after the slash command, for example `/crux:crux-design the cache layer for the API client`. In Antigravity and other agents the skills keep their folder names, without the `crux:` prefix.
+You can add context after the slash command, for example `/crux:crux-design the cache layer for the API client`. Skill folders copied into another agent's skills directory are called by their folder name, without the `crux:` prefix.
 
 ## Hooks (Claude Code only)
 
 - **Session start:** loads the core (about 160 words, roughly 220 tokens) into every session. On by default. To turn it off, set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings.
-- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, recursive deletes, dropped tables and the like) it asks you to confirm. It asks; it never blocks, and it costs nothing unless it fires.
+- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables, infrastructure teardown and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
 - **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
 
-`node scripts/test-hooks.mjs` runs 42 checks on them. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
+`node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
 
 ## When something goes wrong
 
-- **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and Sonnet missed `crux-guard` every time and `crux-verify` half the time. Type the slash command; that always works.
+- **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and in the last trigger measurement Sonnet missed `crux-guard` every time and `crux-verify` half the time. Type the slash command; that always works.
 - **You want the core off.** Set `CRUX_CORE=0` as above. The skills and the other hooks stay.
 - **You want it all gone.** Run `/plugin` and uninstall crux from the Installed tab, or from your shell run `claude plugin uninstall crux@s0mth1n-plugins`. `claude plugin disable crux@s0mth1n-plugins` turns it off without removing it.
 
