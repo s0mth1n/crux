@@ -129,8 +129,10 @@ const ssMatcher = JSON.parse(readFileSync(join(root, 'claude-hooks/hooks.json'),
 check('SessionStart covers startup, resume, clear, compact and fork', ['startup', 'resume', 'clear', 'compact', 'fork'].every(s => ssMatcher.split('|').includes(s)));
 // guard stays fast on pathological input (a token that keeps growing used to be re-scanned on every redirect character).
 for (const cmd of ['a>&'.repeat(200000), '>&'.repeat(500000), 'x '.repeat(1000000), 'find . ' + '-exec '.repeat(300000), 'cd /; ' + 'cd a; rm -rf x; '.repeat(100000)]) {
-  const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8', timeout: 5000 });
-  check(`guard finishes in under 5s on ${cmd.length} chars of ${JSON.stringify(cmd.slice(0, 6))}...`, r.status === 0);
+  // These take about 0.2 s on a laptop. The limit is loose because shared CI runners (macOS above all) can be 10x slower
+  // and flaked at 5 s; the quadratic bug this guards against took 25 s on 0.6 MB, far longer on these 1-2 MB inputs.
+  const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8', timeout: 20000 });
+  check(`guard finishes in under 20s on ${cmd.length} chars of ${JSON.stringify(cmd.slice(0, 6))}...`, r.status === 0);
 }
 for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":5}}']) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input, encoding: 'utf8' });

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI: `scripts/smoke-install.mjs` installs crux the way a user does (`claude plugin marketplace add` on the repo, `claude plugin install crux@s0mth1n-plugins`) into a throwaway HOME, checks that `claude plugin list` shows it enabled and `claude plugin details` lists every skill, and runs `claude --init-only --debug-file` to confirm the SessionStart hook injects the full core. No sign-in or model call.
 - Evals: `evals/pending.mjs` lists the measurements still owed (tests re-run, guard/verify and near-miss triggers, core5 vs core6, review2 / feature2) with run counts and cost and time estimates from recorded rows, and runs them in order with `--run`.
 - Hooks on Windows: all three now run as `node <script>` in exec form instead of through `sh`, so they no longer depend on a POSIX shell. Before, the session-start hook could not run on Windows without Git Bash, and on a checkout with CRLF line endings (Git for Windows' default) it found no front matter and printed nothing, so the core never loaded. The hook is now `session-start.mjs` (same output) and reads CRLF files; a new `.gitattributes` keeps checkouts LF. Needs Node 18+ on `PATH`; without it each hook shows a "hook failed" notice and the session goes on.
 
