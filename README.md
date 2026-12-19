@@ -6,7 +6,7 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 
 **Core method (110 words, about 150 tokens).** Always on in Antigravity. In Claude Code it is off by default; see Hooks. Smallest complete change; after fixing a reported bug, check the rest of the touched file against its documentation; tests take expected values from the documentation and cover both sides of each boundary; finish with one line saying what was run and what was not.
 
-**Toolkit skills (loaded only when the task calls for them).** 25 skills, each with a distinct job. The 17 auto-invocable ones are described in about 20 words each, so idle cost is small.
+**Toolkit skills (loaded only when the task calls for them).** 21 skills, each with a distinct job. The 17 auto-invocable ones are described in about 20 words each, so idle cost is small.
 
 | Skill | Job |
 |---|---|
@@ -19,7 +19,7 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 | `crux-pr`, `crux-ci`, `crux-conflicts` | branches, commits and PRs (including worktrees); get CI green; resolve conflicts |
 | `crux-guard`, `crux-delegate`, `crux-handoff` | safety before destructive commands; split work across agents; hand off between sessions |
 | `crux-creative` | avoid the generic first answer in names, copy, ideas and visual style |
-| `crux-design`, `crux-spec`, `crux-tickets`, `crux-prototype`, `crux-test-audit`, `crux-grill`, `crux-retro`, `crux-skill` | on request only (never auto-invoked): design a change, write a spec, split work into tickets, throwaway prototype, audit a test suite, be questioned, session retro, write a skill |
+| `crux-design`, `crux-spec`, `crux-grill`, `crux-skill` | on request only (never auto-invoked): design a change, write a spec, be questioned about a plan, write a skill |
 
 ## Hooks and rules
 

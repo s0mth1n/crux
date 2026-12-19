@@ -76,7 +76,7 @@ The extra tokens are most likely the core's whole-file sweep, since the always-o
 ## Triggers (natural prompts that do not name the skill)
 
 - Plain tasks (feature, rename, commit) never fired a toolkit skill on any model.
-- Sonnet, after description rewrites: unslop, plan, pr, ci, conflicts, handoff, delegate, research, debug, security, orient, review, creative all 1.00; verify 0.50; guard 0.00. grill, retro and skill are on-request only by design.
+- Sonnet, after description rewrites: unslop, plan, pr, ci, conflicts, handoff, delegate, research, debug, security, orient, review, creative all 1.00; verify 0.50; guard 0.00. grill and skill are on-request only by design.
 - agy, final descriptions (3 reps, 54 runs, 2026-12-19): 17 of 18 at 1.00, guard 0.67 (one miss); debug and verify, which were 0.00 and 0.33 before the rewrites, are now 1.00; the three plain-task controls never fired a skill.
 - Haiku: mean fire rate 0.56. Small models skip skills.
 

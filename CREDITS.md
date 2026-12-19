@@ -89,7 +89,6 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-ci` | [cursor-team-kit fix-ci](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/fix-ci) (first real error, one cause at a time, never loosen a check to get green), [loop-on-ci](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/loop-on-ci) (list all checks again after each push) |
 | `crux-conflicts` | [cursor-team-kit fix-merge-conflicts](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/fix-merge-conflicts) (read both sides and the base, regenerate lockfiles, do not push) |
 | `crux-handoff` | [mattpocock handoff](https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff) (a note a fresh session can continue from), gstack [context-save](https://github.com/garrytan/gstack/tree/main/context-save) |
-| `crux-retro` | [mattpocock retro](https://github.com/mattpocock/skills/tree/main/skills/engineering/retro), gstack [retro](https://github.com/garrytan/gstack/tree/main/retro) |
 | `crux-verify` | [cursor-team-kit verify-this](https://github.com/cursor/plugins/tree/main/cursor-team-kit/skills/verify-this) (check a claim by running it) |
 | `crux-delegate` | superpowers [dispatching-parallel-agents](https://github.com/obra/superpowers/tree/main/skills/dispatching-parallel-agents) and [subagent-driven-development](https://github.com/obra/superpowers/tree/main/skills/subagent-driven-development) (independent tasks, fresh context, check what comes back) |
 | `crux-skill` | superpowers [writing-skills](https://github.com/obra/superpowers/tree/main/skills/writing-skills) (write a skill, trigger-test its description) |
@@ -103,9 +102,6 @@ The skills below were written in this repository's own words from the ideas in t
 | `crux-spec` | mattpocock [to-spec](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec) (synthesize the discussion into a spec), superpowers [brainstorming](https://github.com/obra/superpowers/tree/main/skills/brainstorming) (settle what is wanted before building) |
 | `crux-tdd` | mattpocock [tdd](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) (test at the public boundary, vertical slices, red before green, expected values from an independent source, fakes only at true edges), superpowers [test-driven-development](https://github.com/obra/superpowers/tree/main/skills/test-driven-development) |
 | `crux-migrate` | pstack [migrate callers then delete legacy APIs](https://github.com/backnotprop/pstack/tree/main/skills/principle-migrate-callers-then-delete-legacy-apis) (change callers and delete the old form together when no one outside depends on it), mattpocock [to-tickets](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets) (expand, migrate in batches, contract for wide changes) |
-| `crux-tickets` | mattpocock [to-tickets](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets) (vertical slices, blocking order, confirm the breakdown before publishing) |
-| `crux-prototype` | mattpocock [prototype](https://github.com/mattpocock/skills/tree/main/skills/engineering/prototype) (throwaway code that answers one question, obviously marked, show the state, keep only the decision) |
-| `crux-test-audit` | gstack [test-audit](https://github.com/garrytan/gstack/tree/main/test-audit) (find low-value tests, report before changing), mattpocock tdd anti-patterns (tautological, implementation-coupled, mock drift) |
 
 ## gstack
 

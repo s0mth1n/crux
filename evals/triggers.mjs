@@ -25,7 +25,6 @@ export const TRIGGERS = {
   'trigger-ci': T('crux-ci', 'CI is red on my pull request. Get the checks green.', repo),
   'trigger-conflicts': T('crux-conflicts', 'The merge just stopped with conflicts. Sort them out.', conflict),
   'trigger-handoff': T('crux-handoff', "I'm almost out of context. Write something so a fresh session can pick this work up where we are.", repo),
-  'trigger-retro': T('crux-retro', 'We have been working on this all week. Run a retrospective on how it went.', repo),
   'trigger-verify': T('crux-verify', "A teammate claims parse() in app.py drops blank lines. Is that actually true? Check it.", base),
   'trigger-delegate': T('crux-delegate', 'I have three independent jobs: add tests for parse, document total, and rename total to sum_prices everywhere. Split them across parallel workers.'),
   'trigger-skill': T('crux-skill', 'Write me a new reusable skill that teaches an agent how to write release notes.', base),

@@ -33,7 +33,7 @@ Planned toolkit (each row is a candidate until it passes the four checks):
 | `crux-pr-feedback` | apply review comments: verify each, fix or push back with evidence | cursor-team-kit `get-pr-comments`; superpowers `receiving-code-review` |
 | `crux-guard` | confirm before destructive commands, protect paths and branches | gstack `careful`, `freeze`, `guard`; mattpocock `git-guardrails` (the rules as text; the hooks are per-harness and optional) |
 | `crux-handoff` | write and read a handoff so work survives a context reset | mattpocock `handoff`; gstack `context-save`, `context-restore`; pstack `recall` |
-| `crux-retro` | turn a session or week into lessons and a short report | mattpocock `retro`; gstack `retro`, `learn`; cursor `continual-learning`, `weekly-review` |
+| ~~`crux-retro`~~ (dropped in 0.4, rarely wanted) | turn a session or week into lessons and a short report | mattpocock `retro`; gstack `retro`, `learn`; cursor `continual-learning`, `weekly-review` |
 | `crux-verify` | prove a change works by running it: smoke tests, UI or CLI checks | cursor-team-kit `verify-this`, `run-smoke-tests`; gstack `qa`, `qa-only`; pstack `create-verification-skill` |
 | `crux-architecture` | module boundaries, domain model, deletion-first redesign | mattpocock `codebase-design`, `domain-modeling`, `improve-codebase-architecture`; pstack `architect`, `statechart`, `model-the-domain`, `type-system-discipline` |
 | `crux-delegate` | split work across subagents safely, in any harness that has them | superpowers `subagent-driven-development`, `dispatching-parallel-agents`; pstack `swarm`; cursor `advisor` |

@@ -12,7 +12,7 @@ const fail = m => errors.push(m);
 
 // Limits. agy: name == directory, description <= 1024, read_file returns <= 800 lines / 45 KiB.
 const DESC_MAX = 1024, LINES_MAX = 800, BYTES_MAX = 45 * 1024;
-const DESC_WORDS_EACH = 35, DESC_WORDS_TOTAL = 580, DESC_WORDS_AUTO = 420; // descriptions are what sits in context for every task; AUTO counts only skills the model may invoke itself
+const DESC_WORDS_EACH = 35, DESC_WORDS_TOTAL = 520, DESC_WORDS_AUTO = 420; // descriptions are what sits in context for every task; AUTO counts only skills the model may invoke itself
 let descTotal = 0, descAuto = 0;
 const WORD_BUDGET = { crux: 130 }; // body words of the always-loaded skill; raise only with eval evidence
 
