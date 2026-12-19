@@ -49,6 +49,14 @@ const die = (msg, detail) => {
   console.error(`(temp files kept in ${tmp})`);
   process.exit(1);
 };
+// Checks that read undocumented text (plugin details output, the debug log) warn instead of failing, so a new
+// Claude Code release that rewords them doesn't turn CI red by itself. CRUX_SMOKE_STRICT=1 makes them fail.
+let warned = 0;
+const soft = (msg, detail) => {
+  if (process.env.CRUX_SMOKE_STRICT === '1') die(msg, detail);
+  warned++; console.warn(`WARN ${msg} (undocumented output; check by hand)`);
+  if (detail) console.warn(String(detail).trim().split('\n').slice(-15).join('\n'));
+};
 // Whole stdout as JSON (list prints it pretty), else its last JSON line (install --json prints one result line).
 const lastJson = s => { try { return JSON.parse(s); } catch { return JSON.parse(s.trim().split('\n').filter(l => /^[[{]/.test(l)).pop() ?? 'null'); } };
 
@@ -76,9 +84,10 @@ ok(`claude plugin list --json: ${id} ${entry.version} enabled, installed at ${in
 const det = claude(['plugin', 'details', id]);
 const m = det.stdout.match(/^\s*Skills \((\d+)\)\s+(.+)$/m);
 const listed = m ? m[2].split(',').map(s => s.trim()).filter(Boolean).sort() : [];
-if (det.status !== 0 || listed.join() !== skills.join()) die(`claude plugin details ${id} lists the ${skills.length} skills in skills/ (${skills.join(', ')})`, det.out);
+if (det.status !== 0) die(`claude plugin details ${id}`, det.out);
+if (listed.join() !== skills.join()) soft(`claude plugin details ${id} lists the ${skills.length} skills in skills/ (${skills.join(', ')})`, det.out);
 const hooks = det.stdout.match(/^\s*Hooks \(\d+\)\s+(.+?)(\s{2}|$)/m)?.[1] ?? '';
-if (!/\bSessionStart\b/.test(hooks)) die(`claude plugin details ${id} lists the SessionStart hook`, det.out);
+if (!/\bSessionStart\b/.test(hooks)) soft(`claude plugin details ${id} lists the SessionStart hook`, det.out);
 ok(`claude plugin details: ${listed.length} skills (${listed.join(', ')}); hooks ${hooks}`);
 
 const ss = spawnSync(process.execPath, [join(installed, 'claude-hooks/session-start.mjs')], { env: { ...env, CLAUDE_PLUGIN_ROOT: installed }, encoding: 'utf8', timeout: 30000 });
@@ -90,11 +99,11 @@ if (init.status !== 0) die('claude --init-only exits 0', init.out);
 if (!existsSync(log)) die(`claude --init-only --debug-file wrote ${log}`, init.out);
 const text = readFileSync(log, 'utf8');
 const ran = text.split('\n').find(l => /SessionStart:startup/.test(l) && l.includes(id) && /status 0/.test(l));
-if (!ran) die(`debug log shows ${id}'s SessionStart:startup hook finishing with status 0`, text.split('\n').filter(l => /hook/i.test(l)).join('\n'));
+if (!ran) soft(`debug log shows ${id}'s SessionStart:startup hook finishing with status 0`, text.split('\n').filter(l => /hook/i.test(l)).join('\n'));
 // The log quotes hook output as an escaped string, so look for each core line in its escaped form.
 const missing = core.split('\n').filter(Boolean).filter(l => !text.includes(JSON.stringify(l).slice(1, -1)));
-if (missing.length) die('debug log carries the core text from the SessionStart hook; missing lines:', missing.join('\n'));
-ok('claude --init-only ran the SessionStart hook and its output is the full core');
+if (ran && missing.length) soft('debug log carries the core text from the SessionStart hook; missing lines:', missing.join('\n'));
+ok('claude --init-only exits 0' + (ran && !missing.length ? '; its debug log shows the SessionStart hook injecting the full core' : ''));
 
 rmSync(tmp, { recursive: true, force: true });
-console.log(`smoke-install: all ${step} checks passed`);
+console.log(`smoke-install: all ${step} checks passed${warned ? `, ${warned} warning(s)` : ''}`);
