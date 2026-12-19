@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Skills: short additions from reference packs (ideas only; see CREDITS.md) to debug, review, tdd, verify, ci, skill, unslop, handoff, research, delegate, spec, design and migrate, about 450 words across on-demand bodies; the core is unchanged.
 - evals: `evals/subagent/bench.mjs`, a head-to-head where helper agents play the coding agent, and its first results (crux 0.986, ponytail 0.989, none 0.897 on 8 cells with Opus; see docs/EVIDENCE.md).
 - evals: `percent` rounding added to the doc-true fixes in both languages, so a suite that asserts the documented half-up result is no longer scored 0.
 - unslop: cut doc comments that retell the body; keep the facts the signature can't say in as few words as carry them.
