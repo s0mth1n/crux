@@ -25,6 +25,28 @@ node evals/rescore.mjs evals/results/*.jsonl > /tmp/rescored.jsonl   # apply the
 
 `CRUX_EVAL_WORK` sets the scratch folder for run directories.
 
+## Near-miss trigger cases
+
+A trigger test that only asks "did the skill fire?" never shows a skill firing when it should not. Near-miss cases do: each prompt shares words with one skill's area but asks for something else (`Delete the unused total() function` is near `guard`; `Set up a CI workflow` is near `ci`). There is one per model-invocable skill, `trigger-<skill>-near`, plus a second positive for the two weakest skills, `trigger-guard-2` and `trigger-verify-2`. `crux` itself has none: it is meant to load for any coding task and never counts as a toolkit skill. Manual-only skills (`disable-model-invocation: true`) cannot fire on their own, so they have none either.
+
+Expectations in `triggers.mjs`; a run scores 1 only if every one given holds:
+
+| Field | Holds when |
+|---|---|
+| `expect: 'x'` | skill `x` fired |
+| `expectNone: true` | no toolkit skill fired (`crux` does not count) |
+| `expectNot: 'x'` | skill `x` did not fire; others may, unless `expect` or `expectNone` is also set |
+
+Every near case sets `expectNot` to its skill. Where the right answer is another skill it adds `expect` (`trigger-pr-near` wants `review`, not `pr`); where nothing should fire it adds `expectNone`; otherwise other skills may fire.
+
+```bash
+N=$(node -e "import('./evals/tasks.mjs').then(m => console.log(Object.keys(m.TASKS).filter(k => /^trigger-.*-(near|2)$/.test(k)).join(',')))")
+node evals/run.mjs --harness claude --model haiku --mode skills --arms crux --reps 3 --tasks "$N"
+node evals/report.mjs evals/results/*.jsonl
+```
+
+Read the score per task as a pass rate over reps (3 is the minimum; 0.5 is the pass line). On a near case a low score is a false trigger: the row's `skillsUsed` says what fired, and `expectNot` names the skill whose description is too broad. Fix that by saying what the skill does not do, not by adding words from the failing prompt. Keep reading the positive cases alongside: a description narrowed until its near case passes can stop firing on its positive. Method from [agentskills.io, Optimizing skill descriptions](https://agentskills.io/skill-creation/optimizing-descriptions) (should-not-trigger queries that share keywords with the skill, several runs per query, a trigger-rate threshold) and [Anthropic's skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices).
+
 ## Isolation (verified, not assumed)
 
 Probes asked each harness to list what it had loaded:
