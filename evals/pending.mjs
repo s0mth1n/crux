@@ -26,7 +26,6 @@ export const SWEEPS = [
   { name: 'claude-haiku-triggers-near', why: 'every near-miss case', model: 'haiku', mode: 'skills', arms: ['crux'], tasks: NEAR, reps: 3 },
   { name: 'claude-sonnet-triggers-near', why: 'every near-miss case', model: 'sonnet', mode: 'skills', arms: ['crux'], tasks: NEAR, reps: 3 },
   { name: 'claude-haiku-core6', why: 'candidate core6 against the shipped core5', model: 'haiku', mode: 'instr', arms: ['none', 'crux-core5', 'crux-core6'], tasks: ENGINEERING, reps: 3 },
-  { name: 'claude-haiku-hard-instr', why: 'review2 / feature2 with the core as instructions', model: 'haiku', mode: 'instr', arms: ['none', 'crux-core5'], tasks: HARD, reps: 3 },
   { name: 'claude-haiku-hard-skills', why: 'review2 / feature2 with the plugin installed', model: 'haiku', mode: 'skills', arms: ['none', 'crux'], tasks: HARD, reps: 3 },
 ];
 
