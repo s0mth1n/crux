@@ -40,5 +40,22 @@ for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input, encoding: 'utf8' });
   check(`guard has no opinion on malformed input ${JSON.stringify(input)}`, r.status === 0 && r.stdout === '');
 }
-console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 8} checks)`);
+
+// loop nudge: silent for two identical failures, one note on the third, silent after; other errors and sessions count separately; bad input is silent.
+import { unlinkSync, existsSync as ex } from 'node:fs';
+import { tmpdir } from 'node:os';
+const sid = 'crux-test-' + process.pid;
+const fail = (cmd, error, session = sid, extra = {}) => spawnSync('node', [join(root, 'claude-hooks/loop.mjs')], { encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', session_id: session, tool_input: { command: cmd }, error, ...extra }) });
+const out = r => r.stdout;
+const E = 'Exit code 1\nboom at line 12';
+const r1 = fail('make test', E), r2 = fail('make   test', 'Exit code 1\nboom at line 98'), r3 = fail('make test', E), r4 = fail('make test', E);
+check('loop: first two identical failures are silent', out(r1) === '' && out(r2) === '');
+check('loop: third failure adds one note', /failed 3 times/.test(JSON.parse(out(r3)).hookSpecificOutput.additionalContext) && r3.status === 0);
+check('loop: fourth is silent again', out(r4) === '');
+check('loop: a different error does not count toward the loop', out(fail('make test', 'Exit code 1\nsomething else')) === '' && out(fail('make test', 'Exit code 1\nsomething else')) === '');
+check('loop: another session counts separately', out(fail('make test', E, sid + '-b')) === '');
+check('loop: interrupts and bad input are silent and exit 0', out(fail('x', E, sid + '-c', { is_interrupt: true })) === '' && spawnSync('node', [join(root, 'claude-hooks/loop.mjs')], { input: 'not json' }).status === 0);
+for (const suffix of ['', '-b', '-c']) { const f = join(tmpdir(), `crux-loop-${sid}${suffix}.json`); if (ex(f)) unlinkSync(f); }
+
+console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 14} checks)`);
 process.exit(bad ? 1 : 0);

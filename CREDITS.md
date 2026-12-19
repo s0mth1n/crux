@@ -111,3 +111,7 @@ https://github.com/garrytan/gstack
 Most gstack skills are generated from templates and call its own binaries, telemetry and hooks, so they are not portable text. What was used: the instructions block of `review/checklist.md` (check four regression classes before reporting a clean review) as an eval arm, and `hosts/agy.ts` as a verified reference for Antigravity skill paths, name limits and tool names.
 
 Every link in the first six sections was opened and checked on 2026-12-18. If one of these packs moves, a pull request fixing the link is welcome.
+
+## TokenEconomizer
+
+https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no code or text copied. The loop nudge hook follows its failure-loop guard (a counter of repeated failures, one redirect, never a stop), without the judge model. The repository-facts line in `crux-orient` follows its micro-skills (keep facts that took a failed attempt to learn). The README tip on unused tools follows its tool pruning. Their reported gains come from a learning runtime that crux does not include.

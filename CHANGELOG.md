@@ -3,7 +3,7 @@
 ## 0.4.0 (branch `crux-0.4-work`, not pushed)
 
 - Repository root is now the plugin (was `crux/`). Manifests for Claude Code, Antigravity and Cursor.
-- Added a Claude Code `PreToolUse` guard that asks before destructive shell commands (never blocks outright), and a `SessionStart` hook that loads the core rules (on by default; `CRUX_CORE=0` turns it off).
+- Added a Claude Code `PreToolUse` guard that asks before destructive shell commands (never blocks outright), a loop nudge (`PostToolUseFailure` hook; one note after three identical failures), and a `SessionStart` hook that loads the core rules (on by default; `CRUX_CORE=0` turns it off).
 - Added an Antigravity always-on rule (`rules/crux.md`), generated from the core skill. Validated by `agy plugin validate --strict`; not yet exercised in a live session.
 - Added 21 toolkit skills (unslop, plan, pr, guard, ci, conflicts, handoff, verify, delegate, skill, research, grill, debug, security, orient, creative, design, spec, review, tdd, migrate). Four are on-request only (grill, skill, design, spec). Considered and dropped as rarely wanted: retro, tickets, prototype, test-audit. Their net effect and token cost are still being measured; see `plan.md`.
 - Added `scripts/check.mjs` (versions, skill limits, no tool or language names, hook tests, harness validators) and a cross-harness eval harness in `evals/`.

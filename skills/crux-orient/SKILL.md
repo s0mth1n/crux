@@ -14,3 +14,5 @@ Read, do not change. Search for names instead of reading everything.
 5. Note the surprises: generated or vendored code, dead areas, unusual tooling, tests that already fail.
 
 Report in under 150 words: purpose, layout, how to run and test, conventions, risks, open questions.
+
+Keep what you learn the hard way. When a command only worked after a non-obvious spelling, an environment variable, a build step or a different working directory, add one line for it to the project's agent notes file (create a short one if none exists), so the next session does not rediscover it. Write only facts you saw work, and delete a line when it stops being true.

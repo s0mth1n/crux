@@ -23,7 +23,7 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 
 ## Hooks and rules
 
-- **Claude Code:** a `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks, and costs no tokens unless it fires. A `SessionStart` hook loads the core method into every session. It is **on by default**; set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings, to turn it off. 36 checks in `scripts/test-hooks.mjs`; the opt-in was also checked live (by default the core text reaches the model; with `CRUX_CORE=0` nothing is added).
+- **Claude Code:** a loop nudge (a `PostToolUseFailure` hook that adds one note when the same shell command fails with the same error three times; rule-based, no model calls, nothing blocked) and a `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks, and costs no tokens unless it fires. A `SessionStart` hook loads the core method into every session. It is **on by default**; set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings, to turn it off. 36 checks in `scripts/test-hooks.mjs`; the opt-in was also checked live (by default the core text reaches the model; with `CRUX_CORE=0` nothing is added).
 - **Antigravity:** `rules/crux.md` is an always-on rule with the same core text. It passes `agy plugin validate --strict`; it has not been exercised in a live agy session.
 
 ## What the measurements say (short version)
@@ -33,6 +33,11 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 - The toolkit skills almost never fire on plain engineering tasks. Measured idle overhead of the toolkit alone (18 skills at measurement time, before design and spec were added): about +3% tokens, within run-to-run noise. Most of the extra cost comes from the always-on core and hook.
 - Every other popular pack, pasted in as always-on text, scored at or below no rules on these tasks. That delivery is harsh for packs built to load on demand, so read it as "nothing worth copying into the always-on core", not "those packs are bad".
 - Small models fire toolkit skills unreliably. Sonnet fires most of them from natural prompts; `crux-guard` and `crux-verify` are the weak ones.
+
+## Tips that cost nothing
+
+- Every tool or server a session loads is sent with every request. Turn off the ones you do not use in your agent's settings.
+- For savings that build up across many sessions in one repository, [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (Microsoft Research and UC Berkeley, MIT; needs Python) learns repository facts, prunes unused tools and redirects stuck turns. Its paper reports 18% to 31% lower cost on SWE-Bench tasks. crux does not bundle it and I have not run it.
 
 ## Install
 
