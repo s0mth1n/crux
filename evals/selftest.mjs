@@ -292,4 +292,18 @@ for (const lang of ['py', 'js']) {
   report(r.status === 0 && /^a\s+\+0\.000\s+\+0%\s+\+0%/.test(line), 'report / per-cell means in the token justification', line);
   rmSync(d, { recursive: true, force: true });
 }
+// pending.mjs: the dry run lists every task it plans, every planned id exists in TASKS, and each sweep writes its own file
+// with --clean. Nothing here runs a model (the dry run only reads evals/results).
+{
+  const { SWEEPS, outFile, runArgs } = await import('./pending.mjs');
+  const r = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'pending.mjs')], { encoding: 'utf8' });
+  const listed = new Set(r.stdout.split('\n').filter(l => /^ {2}tasks: /.test(l)).flatMap(l => l.trim().slice(7).split(/\s+/)));
+  const planned = [...new Set(SWEEPS.flatMap(s => s.tasks))];
+  const missing = planned.filter(t => !listed.has(t)), unknown = planned.filter(t => !TASKS[t]);
+  report(r.status === 0 && planned.length > 0 && !missing.length, 'pending / dry run lists every planned task', missing.join(' ') || r.stderr.slice(0, 200));
+  report(!unknown.length, 'pending / every planned task exists in TASKS', unknown.join(' '));
+  const outs = SWEEPS.map(s => outFile(s.name, '2000-01-01'));
+  const argsOk = SWEEPS.every((s, i) => { const a = runArgs({ harness: 'claude', ...s }, outs[i], 1); return a.includes('--clean') && a[a.indexOf('--out') + 1] === outs[i]; });
+  report(new Set(outs).size === outs.length && argsOk, 'pending / each sweep runs with --clean into its own --out file');
+}
 process.exit(bad ? 1 : 0);

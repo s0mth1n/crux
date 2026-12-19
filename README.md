@@ -117,7 +117,7 @@ docs/EVIDENCE.md       results and rule provenance
 CREDITS.md             what each skill drew on
 ```
 
-Run `node scripts/check.mjs` before a release. Skills are written in general terms on purpose: no language, stack or harness tool names.
+To add or change a skill, hook or eval, see [CONTRIBUTING.md](CONTRIBUTING.md). Run `node scripts/check.mjs` before a release. Skills are written in general terms on purpose: no language, stack or harness tool names.
 
 ## License
 

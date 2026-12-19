@@ -70,6 +70,18 @@ node evals/report.mjs evals/results/*.jsonl
 
 Read the score per task as a pass rate over reps (3 is the minimum; 0.5 is the pass line). On a near case a low score is a false trigger: the row's `skillsUsed` says what fired, and `expectNot` names the skill whose description is too broad. Fix that by saying what the skill does not do, not by adding words from the failing prompt. Keep reading the positive cases alongside: a description narrowed until its near case passes can stop firing on its positive. Method from [agentskills.io, Optimizing skill descriptions](https://agentskills.io/skill-creation/optimizing-descriptions) (should-not-trigger queries that share keywords with the skill, several runs per query, a trigger-rate threshold) and [Anthropic's skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices).
 
+## Pending measurements
+
+Sweeps that are planned but not run yet live in one array, `SWEEPS`, at the top of `pending.mjs` (as of 2026-12-19: the tests cells after the doc-true grader, guard/verify triggers and controls on haiku and sonnet, every near-miss case on both, core5 vs core6, and the review2 / feature2 cells in both modes).
+
+```bash
+node evals/pending.mjs                                  # dry run: tasks, run count, estimated cost and time per sweep
+node evals/pending.mjs --run                            # run them all in order; stops at the first non-zero exit
+node evals/pending.mjs --run --only claude-haiku-core6  # run one
+```
+
+Each sweep is one `run.mjs` call with `--clean` and its own `--out evals/results/<date>-<name>.jsonl`; it refuses to start if that file already exists, because `run.mjs` appends. Estimates are mean cost and wall time per run from rows already in `results/` for the same harness, model and task family (same mode preferred), times the run count, with `--j 1`; a cell with no history (review2, feature2 before their first sweep) shows as unknown. `--j N` is passed through and divides the time estimate. Remove a sweep from the array once its file is committed. `selftest.mjs` checks that the dry run lists every planned task and that each one exists in `TASKS`.
+
 ## Isolation (verified, not assumed)
 
 Probes asked each harness to list what it had loaded:
@@ -86,7 +98,7 @@ The two routes are not identical, so compare arms within a harness, not across h
 
 ## Gate
 
-A rule ships only if it is at least as good as the re-measured 0.3.1 arm in every cell, over 3 or more reps with the spread reported, and the always-loaded text does not grow. See `plan.md`.
+A rule ships only if it is at least as good as the re-measured 0.3.1 arm in every cell, over 3 or more reps with the spread reported, and the always-loaded text does not grow. See `docs/plan-2026-12.md`.
 
 ## Run log notes
 
