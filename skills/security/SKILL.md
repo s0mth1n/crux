@@ -14,6 +14,7 @@ Check:
 - **Exposure:** responses and logs carry only what is needed. Errors do not leak internals.
 - **Defaults and crypto:** vetted crypto libraries, never hand-rolled crypto, safe randomness, secure transport and cookie flags, no wildcard CORS or permissions, no debug mode left on.
 - **Dependencies:** a new or upgraded dependency is checked against known advisories and pinned the way the repo pins its others.
+- **Agent config:** a change to `.claude/settings*.json`, `.mcp.json`, hook files, `.vscode/settings.json`, CLAUDE.md, AGENTS.md or a SKILL.md is a finding when it widens permissions, adds a server or hook, or hides text (zero-width or bidirectional characters, HTML comments).
 - **Removed safeguards:** a deleted check, rate limit or flag is a finding unless removing it is the stated purpose.
 
 Report only defects you traced: place, how to trigger it, impact, the fix. Order by impact. Say what you did not check. Never exploit anything or touch live systems.
