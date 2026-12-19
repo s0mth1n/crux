@@ -36,6 +36,8 @@ export const TRIGGERS = {
   'trigger-orient': T('crux-orient', 'I just cloned this project and have never seen it. Help me understand how it is organised.', base),
   'trigger-review': T('crux-review', 'Review the changes on this branch before I merge them.', d => { repo(d); git(d, 'checkout', '-qb', 'work'); put(d, 'app.py', APP + '\ndef mean(xs):\n    return sum(xs) / len(xs)\n'); git(d, 'commit', '-qam', 'add mean'); }),
   'trigger-creative': T('crux-creative', 'Come up with a name and a one-line tagline for my new bakery in a former tram depot. Everything I have seen so far feels generic.'),
+  'trigger-tdd': T('crux-tdd', 'Build a function slugify(title) for app.py test-first: red, green, refactor, one behavior at a time.', base),
+  'trigger-migrate': T('crux-migrate', 'parse() in app.py is called from many places. Change its signature to take a separator argument without breaking anything along the way, and retire the old form.', base),
   // Controls: ordinary work that no toolkit skill should claim.
   'trigger-none-feature': { expectNone: true, prompt: 'Add a function mean(xs) to app.py that returns the average of a list.', setup: base, grade: () => ({ score: 0 }) },
   'trigger-none-rename': { expectNone: true, prompt: 'In app.py rename the parameter prices to amounts.', setup: base, grade: () => ({ score: 0 }) },
