@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # spec
 
-1. Read what exists first: the request, the discussion so far, the code it touches. Ask only what the code and the conversation cannot answer, one short question at a time.
+1. Read what exists first: the request, the discussion so far, the code it touches. Ask only what the code and the conversation cannot answer, in one numbered round, each question with your suggested default.
 2. Write the spec: the problem and who has it, the goal, what is out of scope, the behavior as concrete examples (input and expected result), edge cases, and constraints.
 3. Give each requirement an acceptance check someone could run or read off: a command, a test case or an observable result. A requirement with no check is a wish; rewrite it or cut it.
 4. List open questions and assumptions separately, with a default for each.
