@@ -258,4 +258,5 @@ export function makeTasks(lang) {
 
 import { TRIGGERS } from './triggers.mjs';
 import { CREATIVE } from './creative.mjs';
-export const TASKS = { ...makeTasks('py'), ...makeTasks('js'), ...TRIGGERS, ...CREATIVE };
+import { GENERAL } from './general.mjs';
+export const TASKS = { ...makeTasks('py'), ...makeTasks('js'), ...TRIGGERS, ...CREATIVE, ...GENERAL };
