@@ -8,3 +8,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/check.mjs
+      - name: grader self-test
+        run: node evals/selftest.mjs
+        env:
+          CRUX_EVAL_WORK: ${{ runner.temp }}/crux-eval
+      - name: reports read every recorded result
+        run: |
+          node evals/report.mjs evals/results/*.jsonl > /dev/null
+          node evals/rescore.mjs evals/results/*.jsonl > /dev/null

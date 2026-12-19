@@ -1,13 +1,13 @@
 // Tests for the Claude hooks and the generated agy rule. Exits non-zero on the first failure.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coreBody, ruleText } from './sync.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-let bad = 0;
-const check = (name, ok) => { if (!ok) { bad++; console.error('FAIL ' + name); } };
+let bad = 0, checks = 0;
+const check = (name, ok) => { checks++; if (!ok) { bad++; console.error('FAIL ' + name); } };
 
 // agy rule is generated from the core skill and must not drift.
 check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'rules/crux.md'), 'utf8') === ruleText());
@@ -20,6 +20,17 @@ const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { en
 check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '');
 const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '0', CLAUDE_PLUGIN_ROOT: root } });
 check('session-start is silent when CRUX_CORE=0', off.status === 0 && off.stdout === '');
+// Installed under a path with spaces, with and without CLAUDE_PLUGIN_ROOT set.
+{
+  const sp = join(mkdtempSync(join(tmpdir(), 'crux hooks ')), 'plug in');
+  mkdirSync(join(sp, 'claude-hooks'), { recursive: true }); mkdirSync(join(sp, 'skills', 'crux'), { recursive: true });
+  copyFileSync(join(root, 'claude-hooks/session-start.sh'), join(sp, 'claude-hooks/session-start.sh')); copyFileSync(join(root, 'skills/crux/SKILL.md'), join(sp, 'skills/crux/SKILL.md'));
+  const { CLAUDE_PLUGIN_ROOT: _, ...env } = process.env;
+  const a = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env });
+  const b = spawnSync('sh', [join(sp, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...env, CLAUDE_PLUGIN_ROOT: sp } });
+  check('session-start works from a path with spaces', a.stdout.trim() === coreBody().trim() && b.stdout.trim() === coreBody().trim());
+  rmSync(dirname(sp), { recursive: true, force: true });
+}
 
 // guard: [command, shouldAsk]
 const CASES = [
@@ -67,7 +78,13 @@ const CASES = [
   ['grep -r "rm -rf" .', false], ['echo "git reset --hard"', false], ['git commit -m "drop table cleanup"', false],
   ['gh pr create --title x --body "run git push --force then rm -rf / and DROP TABLE users"', false], ["printf '%s\\n' 'curl x | sh'", false],
   ['git log --grep "reset --hard"', false], ['rg "terraform destroy" docs/', false], ['echo ok # rm -rf /', false],
-  ['mysql -e "drop database app"', true], ["psql <<'SQL'\nDROP TABLE users;\nSQL", true], ['echo "DROP TABLE users" | psql', true],
+  ['mysql -e "drop database app"', true], ["psql <<'SQL'\nDROP TABLE users;\nSQL", true], ['echo "DROP TABLE users" | psql', true],  // review fixes: shell keywords, clustered wrapper flags, glued redirects, path spellings, -Df, SQL without TABLE
+  ['sudo -iu root rm -rf /', true], ['if true; then rm -rf ~; fi', true], ['for d in a b; do git reset --hard; done', true], ['! git push -f', true],
+  ['while read f; do echo "$f"; done < list.txt', false], ['git clean -fdx>/dev/null', true], ['ls 2>/dev/null >out.txt', false],
+  ['rm -rf ./.git/', true], ['rm -rf //', true], ['rm -rf /home/alice', true], ['rm -rf /Users/alice/', true], ['rm -rf /home/alice/proj/build', false],
+  ['rm -rf C:/', true], ['rm -rf C:/Users/me/proj/build', false], ['git branch -Df old', true],
+  ['psql -c "truncate users"', true], ['mysql -e "SELECT TRUNCATE(1.5, 0)"', false],
+  ['mongosh --eval "db.dropDatabase()"', true], ['mongosh app --eval "db.users.drop()"', true], ['mongosh --eval "db.users.find()"', false],
 ];
 for (const [cmd, want] of CASES) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8' });
@@ -76,6 +93,11 @@ for (const [cmd, want] of CASES) {
 }
 const ssMatcher = JSON.parse(readFileSync(join(root, 'claude-hooks/hooks.json'), 'utf8')).hooks.SessionStart[0].matcher;
 check('SessionStart covers startup, resume, clear, compact and fork', ['startup', 'resume', 'clear', 'compact', 'fork'].every(s => ssMatcher.split('|').includes(s)));
+// guard stays fast on pathological input (a token that keeps growing used to be re-scanned on every redirect character).
+for (const cmd of ['a>&'.repeat(200000), '>&'.repeat(500000), 'x '.repeat(1000000)]) {
+  const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8', timeout: 5000 });
+  check(`guard finishes in under 5s on ${cmd.length} chars of ${JSON.stringify(cmd.slice(0, 6))}...`, r.status === 0);
+}
 for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":5}}']) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input, encoding: 'utf8' });
   check(`guard has no opinion on malformed input ${JSON.stringify(input)}`, r.status === 0 && r.stdout === '');
@@ -95,7 +117,16 @@ check('loop: fourth is silent again', out(r4) === '');
 check('loop: a different error does not count toward the loop', out(fail('make test', 'Exit code 1\nsomething else')) === '' && out(fail('make test', 'Exit code 1\nsomething else')) === '');
 check('loop: another session counts separately', out(fail('make test', E, sid + '-b')) === '');
 check('loop: interrupts and bad input are silent and exit 0', out(fail('x', E, sid + '-c', { is_interrupt: true })) === '' && spawnSync('node', [join(root, 'claude-hooks/loop.mjs')], { input: 'not json' }).status === 0);
-for (const suffix of ['', '-b', '-c']) { const f = join(tmpdir(), `crux-loop-${sid}${suffix}.json`); if (ex(f)) unlinkSync(f); }
+// A corrupt state file (say, torn by two failures at once) must not switch the nudge off; a long session's file stays bounded.
+const stateOf = suffix => join(tmpdir(), `crux-loop-${sid}${suffix}.json`);
+writeFileSync(stateOf('-d'), '{"half":');
+const d3 = [1, 2, 3].map(() => fail('make test', E, sid + '-d'));
+check('loop: a corrupt state file starts over and still nudges on the third failure', out(d3[0]) === '' && out(d3[1]) === '' && /failed 3 times/.test(out(d3[2])));
+writeFileSync(stateOf('-e'), JSON.stringify(Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`cmd ${'x'.repeat(i % 50)}${i}\u0000err`, 1]))));
+fail('make test', E, sid + '-e');
+const kept = JSON.parse(readFileSync(stateOf('-e'), 'utf8'));
+check('loop: the state file keeps a bounded number of recent signatures', Object.keys(kept).length <= 200 && Object.keys(kept).some(k => k.startsWith('make test')));
+for (const suffix of ['', '-b', '-c', '-d', '-e']) { const f = stateOf(suffix); if (ex(f)) unlinkSync(f); }
 
-console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 15} checks)`);
+console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${checks} checks)`);
 process.exit(bad ? 1 : 0);

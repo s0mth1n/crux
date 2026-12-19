@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Skills: a full text review fixed 16 skills that could lose work or stall. `pr` keeps uncommitted work, `conflicts` no longer wipes a half-done resolution, `guard` treats a request that names the action and target as the go-ahead (force pushes and shared branches still ask), `review` orders findings by severity, `security` covers requests to user-supplied URLs and new dependencies.
+- Guard hook: catches destructive commands hidden behind shell keywords (`for`, `if`, `!`), clustered wrapper flags, glued redirects, more `rm` path spellings and `TRUNCATE` without `TABLE`; a pathological input no longer takes seconds.
+- Loop hook: recovers from a corrupt state file and keeps it small.
+- Evals: near-miss trigger cases (`expectNot`), a candidate core (`crux-core6`, not shipped), a tests grader that judges against the reference code, a runner that is safe with parallel runs and stops on infrastructure failures, and per-cell token deltas in the report.
+- CI runs the grader self-test, and `scripts/check.mjs` also checks marketplace names and versions and that the README skill table matches `skills/`.
+
 ## 0.5.0
 
 - Skills drop the `crux-` prefix (`crux-review` is now `review`). Claude Code already namespaces plugin skills, so the slash form was `/crux:crux-review`; it is now `/crux:review`. The core skill stays `crux`. If you copied skill folders into another agent by hand, copy them again, and rename any that clash with a skill you already have.
