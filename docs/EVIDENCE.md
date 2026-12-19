@@ -23,7 +23,7 @@ Two cells could not show what they were meant to show, so their graders changed.
 | agy, instr, crux-core (6 reps) | 0.87 / 0.85 | 0.93 / 0.92 |
 
   So the "smallest complete change" rule was paying off all along on refactor, and the old grader hid it. Spreads are wide (none on haiku js runs 0.38 to 1.00), so read these as a direction, not a precise size. The re-scored means of the other arms are in the rescore output; ponytail stays strongest on refactor (1.00 / 0.94 on haiku).
-- **tests:** a suite that failed on the reference module scored 0, even when it failed only because it asserted what the docs say in the two places where `period.js` disagrees with its own docs (a negative split that does not sum to the total, and a quota that compares timestamps instead of calendar days). Those places are now listed in `evals/fixtures/js/docfix.json`. If a suite fails on the reference but passes on the doc-true version, it is graded against the doc-true version and the row records `docMismatch: true`. Suites that pass on the reference score exactly as before, so earlier passing rows stay comparable. The two tests-js zeros in the confirmation run cannot be re-scored (their test files were not kept); re-run the cell to replace them:
+- **tests:** a suite that failed on the reference module scored 0, even when it failed only because it asserted what the docs say in the two places where `period.js` disagrees with its own docs (a negative split that does not sum to the total, and a quota that compares timestamps instead of calendar days). Those places are now listed in `evals/fixtures/js/docfix.json`. A third place, `percent` rounding half up where float maths loses the exact half, was added for both languages after the helper-agent head-to-head below found it. If a suite fails on the reference but passes on the doc-true version, it is graded against the doc-true version and the row records `docMismatch: true`. Suites that pass on the reference score exactly as before, so earlier passing rows stay comparable. The two tests-js zeros in the confirmation run cannot be re-scored (their test files were not kept); re-run the cell to replace them:
 
   ```bash
   node evals/run.mjs --harness claude --model haiku --mode skills --arms none,crux --tasks tests-js,tests-py --reps 9
@@ -88,6 +88,31 @@ The old 0.3.1 text was replaced because, under the old grader, it lost to no rul
 | superpowers | 0.854 | +76% |
 
 Re-scored on 2026-12-19 with the refactor grader from 0.5.0. Before that, none beat no rules. Now two edge past it on the mean, ponytail (+0.03) and the gstack checklist (+0.01), and both gains come from refactor (refactor-js 1.00 and 0.95 against 0.62). None passes the gate: six of the seven lose 0.17 to 0.44 on fix-py (mattpocock holds level there), and ponytail also loses 0.32 on fix-js. Outside refactor, only ponytail gained anywhere (+0.08 on unslop). Caveat: these packs are built to load skill by skill, and haiku is at ceiling on four cells (feature and review). Their ideas appear in the toolkit skills instead (see CREDITS.md).
+
+## Head-to-head with helper agents as the coding agent (Claude Opus, 8 cells, 2 reps, 2026-12-19)
+
+The claude CLI could not sign in inside the build container, so this run used helper agents (subagents) as the coding agent instead. Each one got a rule set in its prompt, did the task in its own scratch copy, and was scored by the repo's graders (`evals/subagent/bench.mjs`, raw rows in `evals/subagent/results-2026-12-19.jsonl`). 80 runs plus 2 for one extra arm.
+
+| Cell | none | crux | ponytail | superpowers | mattpocock |
+|---|---|---|---|---|---|
+| fix-py | 0.53 | **0.94** | **0.94** | 0.53 | 0.53 |
+| fix-js | 1.00 | 1.00 | 1.00 | 0.13 | 0.97 |
+| review2-py | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| review2-js | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| feature2-py | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| refactor-js | 0.65 | **1.00** | **1.00** | 0.72 | 0.69 |
+| tests-js | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| unslop-py | 1.00 | 0.95 | 0.97 | 0.97 | 1.00 |
+| **mean** | 0.897 | **0.986** | **0.989** | 0.794 | 0.899 |
+
+- crux and ponytail tie at the top. Both gains come from the same two cells: fix-py (every crux run swept the file and fixed the 13 unreported bugs; the other arms did so in one run of two) and refactor-js (both reps at full dedup, against 0.65 to 0.72).
+- superpowers loses fix-js and one fix-py run by design: it fixes only the reported bugs and lists the rest. The fix grader rewards fixing them, so read that as a difference in scope, not in skill.
+- crux's one loss is unslop-py (0.95 both reps): it kept a 30-word docstring that retold the function body, over the grader's 15-word line. The unslop skill now says to cut doc comments that retell the body and to keep the facts the signature can't say in as few words as carry them.
+- Opus is at ceiling on review2, feature2 and tests in every arm, so those cells can't separate the arms here.
+- An extra arm, crux with "write the test file first, never end a turn without a file on disk" on the tests line (an idea from the Dec 8 crux6 branch, measured there on NVIDIA Nemotron, n=5), scored 1.00 on tests-js twice, the same as crux. Opus never stopped early, so the line is not added.
+- The bench found a grader gap: `percent` rounds half up on paper, but its float maths gives 50.2 for 201 of 400. A suite that asserted 50.3 scored 0. Both languages now list it in `docfix.json`.
+
+What this does not measure: the rules sat in the prompt, so it does not test real plugin loading, skill triggering or the hooks; the model is Opus, not haiku, which narrows every gap; 2 reps per cell is enough to see the large gaps (fix, refactor) but not the 0.03 ones; and the vendor packs were pasted whole, while they are built to load skill by skill.
 
 ## Idle overhead of the full plugin (Claude haiku, skills mode, 12 cells, 3 reps)
 

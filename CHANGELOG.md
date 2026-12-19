@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- evals: `evals/subagent/bench.mjs`, a head-to-head where helper agents play the coding agent, and its first results (crux 0.986, ponytail 0.989, none 0.897 on 8 cells with Opus; see docs/EVIDENCE.md).
+- evals: `percent` rounding added to the doc-true fixes in both languages, so a suite that asserts the documented half-up result is no longer scored 0.
+- unslop: cut doc comments that retell the body; keep the facts the signature can't say in as few words as carry them.
+
 ## 0.6.0
 
 - CI: `scripts/smoke-install.mjs` installs crux the way a user does (`claude plugin marketplace add` on the repo, `claude plugin install crux@s0mth1n-plugins`) into a throwaway HOME, checks that `claude plugin list` shows it enabled and `claude plugin details` lists every skill, and runs `claude --init-only --debug-file` to confirm the SessionStart hook injects the full core. No sign-in or model call.

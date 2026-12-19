@@ -13,7 +13,7 @@ Scope: the diff against the base branch (the repository's default branch unless 
 
 Remove:
 - Comments that restate the code ("increment i", "return the result"). Keep a comment that gives a reason, a constraint, a ticket or a known limit, in one line.
-- Doc comments that repeat the name and signature. Keep what the signature cannot say: units, ranges, side effects, errors.
+- Doc comments that repeat the name and signature or retell the body step by step. Keep what the signature cannot say: units, ranges, side effects, errors, in as few words as carry them.
 - Dead code: unused imports, constants, functions, parameters, options, branches. Search for callers before removing anything public.
 - Wrappers and pass-through functions with one caller; helpers that only rename.
 - Defensive checks and catch-all error handling in paths whose inputs are already trusted; casts or ignores added only to silence a type error (fix the type instead).
