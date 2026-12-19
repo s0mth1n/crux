@@ -13,11 +13,13 @@ const check = (name, ok) => { if (!ok) { bad++; console.error('FAIL ' + name); }
 check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'rules/crux.md'), 'utf8') === ruleText());
 
 // session-start prints exactly the core body and exits 0; with no skill file it prints nothing and still exits 0.
-const ss = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: root } });
+const ss = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: root } });
 check('session-start exits 0', ss.status === 0);
 check('session-start prints the core body', ss.stdout.trim() === coreBody().trim());
-const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: '/nonexistent' } });
+const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: '/nonexistent' } });
 check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '');
+const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '', CLAUDE_PLUGIN_ROOT: root } });
+check('session-start is silent unless CRUX_CORE=1', off.status === 0 && off.stdout === '');
 
 // guard: [command, shouldAsk]
 const CASES = [
@@ -38,5 +40,5 @@ for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input, encoding: 'utf8' });
   check(`guard has no opinion on malformed input ${JSON.stringify(input)}`, r.status === 0 && r.stdout === '');
 }
-console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 7} checks)`);
+console.log(bad ? `${bad} hook test(s) failed` : `hook tests ok (${CASES.length + 8} checks)`);
 process.exit(bad ? 1 : 0);

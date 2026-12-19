@@ -237,6 +237,6 @@ Harnesses where I cannot run an install myself stay "manifest only" in the READM
 
 ## 6. Open decisions
 
-1. Hook default: ship the SessionStart hook on (gains on agy and in Claude fix cells, about +30% tokens everywhere, one possibly worse cell) or make it opt-in. Waiting on the maintainer.
-2. Version bump to 0.4.0 and release after decision 1. Nothing is pushed.
+1. Hook default: decided opt-in (`CRUX_CORE=1`) for the Claude SessionStart hook, because the pooled haiku result is a wash on score at about +30% tokens. Revisit if a larger Claude model shows a gain. The maintainer can flip it by removing one line in `claude-hooks/session-start.sh`.
+2. Version is 0.4.0 locally. Nothing is pushed.
 3. agy: retest debug and verify descriptions and exercise the always-on rule live (needs quota).
