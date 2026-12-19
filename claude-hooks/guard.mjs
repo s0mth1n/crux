@@ -29,9 +29,9 @@ const tick = (src, i) => { const j = src.indexOf('`', i); return j < 0 ? src.len
 // ('|' for a pipe). Code inside $( ), <( ) and backticks is collected in `nested` and checked too.
 function parse(src) {
   const cmds = [], nested = [], heredocs = [];
-  let cur = { argv: [], op: ';', heredoc: '' }, tok = null, i = 0;
-  const word = s => { tok = (tok ?? '') + s; };
-  const endTok = () => { if (tok !== null) cur.argv.push(tok); tok = null; };
+  let cur = { argv: [], op: ';', heredoc: '' }, tok = null, last = '', fd = false, i = 0; // last char of tok; fd: tok is all digits
+  const word = s => { fd = (tok === null || fd) && /^\d*$/.test(s); tok = (tok ?? '') + s; if (s) last = s.at(-1); };
+  const endTok = () => { if (tok !== null) cur.argv.push(tok); tok = null; last = ''; };
   const endCmd = op => { endTok(); cur.op = op; if (cur.argv.length) cmds.push(cur); cur = { argv: [], op: ';', heredoc: '' }; };
   const substitution = (start, backtick) => { // start = index of '$', '<', '>' or '`'; returns the closing index
     const end = backtick ? tick(src, start + 1) : closing(src, start + 2);
@@ -78,8 +78,10 @@ function parse(src) {
       while (src[i] === ' ' || src[i] === '\t') i++;
       const m = /^(['"]?)([\w.-]+)\1/.exec(src.slice(i));
       if (m) { heredocs.push({ delim: m[2], cmd: cur }); i += m[0].length; }
-    } else if (c === '&' && (next === '>' || /[<>]$/.test(tok ?? ''))) {
+    } else if (c === '&' && (next === '>' || /[<>]/.test(last))) {
       word(c); i++; // &> and 2>&1 are redirects, not operators
+    } else if ((c === '<' || c === '>') && tok !== null && !/[<>&]/.test(last) && !fd) {
+      endTok(); word(c); i++; // `x>/dev/null`: the redirect is not part of the word before it (2>&1 keeps its fd)
     } else if ('|&;()'.includes(c)) {
       const op = ['&&', '||', '|&', ';;'].includes(c + next) ? c + next : c;
       endCmd(op === '|&' ? '|' : op); i += op.length;
@@ -95,17 +97,18 @@ function parse(src) {
 
 // Wrappers that run the rest of their arguments as a command, with the short flags that take a value.
 const WRAPPERS = { sudo: 'ugpChDRT', doas: 'uC', env: 'uCS', nice: 'n', ionice: 'cnp', timeout: 'sk', xargs: 'IinPLsdEa', nohup: '', time: '', exec: 'a', command: '', stdbuf: 'ioe' };
+const RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!']);
 function unwrap(argv) {
   let a = argv, xargs = false;
   for (let n = 0; n < 10 && a.length; n++) {
-    while (a.length && /^[A-Za-z_]\w*=/.test(a[0])) a = a.slice(1); // VAR=value cmd
+    while (a.length && (/^[A-Za-z_]\w*=/.test(a[0]) || RESERVED.has(a[0]))) a = a.slice(1); // VAR=value cmd, then/do/! cmd
     const w = base(a[0]), takes = WRAPPERS[w];
     if (takes === undefined) break;
     if (w === 'xargs') xargs = true;
     let i = 1;
     while (i < a.length && a[i].startsWith('-')) {
       if (a[i] === '--') { i++; break; }
-      i += a[i].length === 2 && takes.includes(a[i][1]) ? 2 : 1;
+      i += /^-[a-zA-Z]+$/.test(a[i]) && takes.includes(a[i].at(-1)) ? 2 : 1; // -u root, and -iu root
     }
     if (w === 'timeout') i++; // the duration
     a = a.slice(i);
@@ -152,7 +155,7 @@ function context(argv, xargs) {
 }
 const git = (c, sub) => c.name === 'git' && c.sub === sub;
 
-// rm with a recursive flag whose target is a root, a top-level system folder, the home folder, the current
+// rm with a recursive flag whose target is a root (or a Windows drive), a top-level system folder, a home folder, the current
 // folder, a bare glob, .git, or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty);
 // or a recursive rm fed by xargs, whose targets are not known until it runs.
 const BARE_VAR = /^\$\{?\w+\}?\/?\*?$/;
@@ -160,7 +163,8 @@ const BROAD = new Set(['/', '/*', '~', '~/', '~/*', '$HOME', '$HOME/', '$HOME/*'
 function dangerousRm(c) {
   if (c.name !== 'rm' || !(c.args.some(t => /^-[a-zA-Z]*[rR]/.test(t)) || has(c.args, '--recursive'))) return false;
   if (c.xargs) return true;
-  return c.args.some(t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+\/?$/.test(t));
+  return c.args.map(t => t.replace(/^(\.\/)+(?=.)/, '').replace(/(.)\/+$/, '$1')) // ./.git/ is .git, // is /
+    .some(t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+$/.test(t) || /^\/(home|Users)\/[^/*]+$/.test(t) || /^[A-Za-z]:[\\/]*$/.test(t));
 }
 
 // git checkout/restore/switch forms that overwrite uncommitted changes in the working tree.
@@ -182,7 +186,7 @@ const RULES = [
   [c => git(c, 'reset') && has(c.rest, '--hard'), 'git reset --hard throws away uncommitted work'],
   [c => git(c, 'clean') && (has(c.rest, '--force') || short(c.rest, 'f')) && !dryRun(c.rest), 'git clean -f deletes untracked files for good'],
   [discards, 'this overwrites uncommitted changes in the working tree'],
-  [c => git(c, 'branch') && (has(c.rest, '-D') || (has(c.rest, '-d', '--delete') && has(c.rest, '-f', '--force'))), 'git branch -D deletes a branch even if it is unmerged'],
+  [c => git(c, 'branch') && (short(c.rest, 'D') || ((has(c.rest, '--delete') || short(c.rest, 'd')) && (has(c.rest, '--force') || short(c.rest, 'f')))), 'git branch -D deletes a branch even if it is unmerged'],
   [c => git(c, 'stash') && ['clear', 'drop'].includes(c.rest[0]), 'this drops stashed work for good'],
   [c => git(c, 'tag') && has(c.rest, '-d', '--delete'), 'git tag -d deletes a tag'],
   [c => git(c, 'reflog') && ['expire', 'delete'].includes(c.rest[0]), 'this removes the reflog entries that recover lost commits'],
@@ -219,7 +223,7 @@ function check(src, depth = 0) {
     for (const [test, why] of RULES) if (test(c)) return why;
   }
   // SQL is checked on the raw text (it may sit in -c, a heredoc or a pipe), but only when a SQL client runs.
-  if (cmds.some(c => SQL_CLIENTS.test(base(unwrap(c.argv).argv[0]))) && /\b(drop|truncate)\s+(table|database|schema)\b/i.test(src)) return 'this destroys data';
+  if (cmds.some(c => SQL_CLIENTS.test(base(unwrap(c.argv).argv[0]))) && /\bdrop\s+(table|database|schema)\b|\btruncate\s+(table\s+)?["`\w]|\.drop(Database)?\s*\(\s*\)/i.test(src)) return 'this destroys data';
   for (const code of nested) { const why = check(code, depth + 1); if (why) return why; }
   return null;
 }

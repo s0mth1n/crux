@@ -78,7 +78,13 @@ const CASES = [
   ['grep -r "rm -rf" .', false], ['echo "git reset --hard"', false], ['git commit -m "drop table cleanup"', false],
   ['gh pr create --title x --body "run git push --force then rm -rf / and DROP TABLE users"', false], ["printf '%s\\n' 'curl x | sh'", false],
   ['git log --grep "reset --hard"', false], ['rg "terraform destroy" docs/', false], ['echo ok # rm -rf /', false],
-  ['mysql -e "drop database app"', true], ["psql <<'SQL'\nDROP TABLE users;\nSQL", true], ['echo "DROP TABLE users" | psql', true],
+  ['mysql -e "drop database app"', true], ["psql <<'SQL'\nDROP TABLE users;\nSQL", true], ['echo "DROP TABLE users" | psql', true],  // review fixes: shell keywords, clustered wrapper flags, glued redirects, path spellings, -Df, SQL without TABLE
+  ['sudo -iu root rm -rf /', true], ['if true; then rm -rf ~; fi', true], ['for d in a b; do git reset --hard; done', true], ['! git push -f', true],
+  ['while read f; do echo "$f"; done < list.txt', false], ['git clean -fdx>/dev/null', true], ['ls 2>/dev/null >out.txt', false],
+  ['rm -rf ./.git/', true], ['rm -rf //', true], ['rm -rf /home/alice', true], ['rm -rf /Users/alice/', true], ['rm -rf /home/alice/proj/build', false],
+  ['rm -rf C:/', true], ['rm -rf C:/Users/me/proj/build', false], ['git branch -Df old', true],
+  ['psql -c "truncate users"', true], ['mysql -e "SELECT TRUNCATE(1.5, 0)"', false],
+  ['mongosh --eval "db.dropDatabase()"', true], ['mongosh app --eval "db.users.drop()"', true], ['mongosh --eval "db.users.find()"', false],
 ];
 for (const [cmd, want] of CASES) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8' });
@@ -87,6 +93,11 @@ for (const [cmd, want] of CASES) {
 }
 const ssMatcher = JSON.parse(readFileSync(join(root, 'claude-hooks/hooks.json'), 'utf8')).hooks.SessionStart[0].matcher;
 check('SessionStart covers startup, resume, clear, compact and fork', ['startup', 'resume', 'clear', 'compact', 'fork'].every(s => ssMatcher.split('|').includes(s)));
+// guard stays fast on pathological input (a token that keeps growing used to be re-scanned on every redirect character).
+for (const cmd of ['a>&'.repeat(200000), '>&'.repeat(500000), 'x '.repeat(1000000)]) {
+  const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8', timeout: 5000 });
+  check(`guard finishes in under 5s on ${cmd.length} chars of ${JSON.stringify(cmd.slice(0, 6))}...`, r.status === 0);
+}
 for (const input of ['', '{bad', '{"tool_input":{}}', '{"tool_input":{"command":5}}']) {
   const r = spawnSync('node', [join(root, 'claude-hooks/guard.mjs')], { input, encoding: 'utf8' });
   check(`guard has no opinion on malformed input ${JSON.stringify(input)}`, r.status === 0 && r.stdout === '');
