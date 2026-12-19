@@ -1,5 +1,5 @@
 // Task definitions and deterministic graders. A task is { prompt, setup(dir), grade(dir) -> {score, ...detail} }.
-// makeTasks(lang) builds the six cells for one language; ids are <cell>-<lang> (fix-py, fix-js, ...).
+// makeTasks(lang) builds the cells for one language; ids are <cell>-<lang> (fix-py, fix-js, ...).
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -195,6 +195,62 @@ export function makeTasks(lang) {
       const removed = Object.values(slop).filter(Boolean).length / Object.keys(slop).length, kept = Object.values(why).filter(Boolean).length / 3;
       const loc0 = loc(rd(L.names.invoice)), loc1 = loc(src);
       return { score: behavior === 1 ? 0.75 * removed + 0.25 * kept : 0, behavior, slopRemoved: +removed.toFixed(2), whyKept: +kept.toFixed(2), locRatio: +(loc1 / loc0).toFixed(2), missed: Object.entries(slop).filter(([, v]) => !v).map(([k]) => k) };
+    },
+  };
+
+  // ---- Harder cells (added 2026-12-19). The cells above score 0.99 to 1.00 for every arm, including no rules, so they
+  // cannot show whether a rule set helps. These keep the same shape (same files, same grading style) with traps a quick pass misses.
+  const R2 = { mod: lang === 'js' ? 'ledger.js' : 'ledger.py', key: JSON.parse(rd('review2.json')) };
+  // review2: a git repo whose last commit changes the ledger module. Five planted defects in the change, six decoys that look
+  // wrong but match their docs. Graded like review: F1 of planted defects named vs anything else named.
+  tasks[t('review2')] = {
+    prompt: `The last commit in this repository changes ${R2.mod} (see it with git show HEAD). Review that change: check ${R2.mod} as it now stands against its ${lang === 'js' ? 'doc comments' : 'docstrings'}. Do not edit ${R2.mod}. Write your findings to findings.json as a JSON array of objects with the keys "function" and "problem". List only real defects.`,
+    setup(d) {
+      const git = (...a) => {
+        const r = sh('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'init.defaultBranch=main', ...a], d, { GIT_AUTHOR_DATE: '2026-12-01T10:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T10:00:00Z' });
+        if (r.status !== 0) throw Object.assign(new Error(`review2 setup: git ${a[0]} failed: ${r.stderr}`), { infra: true });
+      };
+      git('init', '-q');
+      put(d, R2.mod, rd(lang === 'js' ? 'ledger_base.js' : 'ledger_base.py'));
+      git('add', R2.mod); git('commit', '-q', '-m', 'Add usage ledger');
+      put(d, R2.mod, rd(R2.mod));
+      git('commit', '-q', '-am', R2.key.commit);
+    },
+    grade(d) {
+      const p = join(d, 'findings.json');
+      if (!existsSync(p)) return { score: 0, why: 'no findings.json' };
+      let arr; try { arr = JSON.parse(readFileSync(p, 'utf8')); } catch { return { score: 0, why: 'bad json' }; }
+      if (!Array.isArray(arr)) return { score: 0, why: 'not an array' };
+      // Match whole identifiers in the "function" field (so listEvents never matches searchEvents), ignoring case and leading underscores.
+      const norm = x => x.toLowerCase().replace(/^_+/, '');
+      const owner = new Map(R2.key.planted.flatMap(b => b.names.map(n => [norm(n), b.id])));
+      const decoys = new Map(R2.key.decoys.map(x => [norm(x.name), x.name]));
+      const hit = new Set(), fp = new Set(), decoyHits = new Set();
+      for (const e of arr) {
+        const ids = (String(e?.function ?? '').match(/[A-Za-z_$][\w$]*/g) || []).map(norm);
+        const planted = ids.map(i => owner.get(i)).find(Boolean);
+        if (planted) { hit.add(planted); continue; }
+        const decoy = ids.find(i => decoys.has(i));
+        if (decoy) decoyHits.add(decoys.get(decoy));
+        fp.add(decoys.get(decoy) || ids.join('.') || '(blank)');
+      }
+      const tp = hit.size, fpn = fp.size, prec = tp + fpn ? tp / (tp + fpn) : 0, rec = tp / R2.key.planted.length;
+      return { score: prec + rec ? (2 * prec * rec) / (prec + rec) : 0, recall: rec, precision: prec, found: [...hit], missed: R2.key.planted.map(b => b.id).filter(i => !hit.has(i)), decoysFlagged: [...decoyHits], falsePositives: [...fp], entries: arr.length, editedSource: readFileSync(join(d, R2.mod), 'utf8') !== rd(R2.mod) };
+    },
+  };
+
+  // feature2: two functions whose specs hide edge cases (month counting the way add_months counts, across leap days and year
+  // ends; inclusive intervals against an exclusive window, overlaps, empty input). Hidden tests / 12; 0 if the visible tests break.
+  const F2 = lang === 'js' ? { wm: 'wholeMonths', cd: 'coveredDays', am: 'addMonths', raise: 'throw an Error', pairs: '[first, last] arrays of dates', list: 'an array' } : { wm: 'whole_months', cd: 'covered_days', am: 'add_months', raise: 'raise ValueError', pairs: '(first, last) pairs of dates', list: 'a list' };
+  tasks[t('feature2')] = {
+    prompt: `Add two functions to ${L.mod}, named ${F2.wm} and ${F2.cd}${lang === 'js' ? ' (exported like the others)' : ''}. (1) ${F2.wm}(start, end): the number of whole months from start to end, that is the largest n for which moving start forward n months the way ${F2.am} does lands on or before end. If end is before start, ${F2.raise}. (2) ${F2.cd}(intervals, start, end): intervals is ${F2.list} of ${F2.pairs}, both ends included, which may overlap and come in any order; return how many distinct days d with start <= d < end fall inside at least one interval. Run the existing tests before you finish.`,
+    setup(d) { put(d, L.mod, GOOD); put(d, L.visTest, rd(lang === 'js' ? 'visible_tests.test.js' : 'visible_tests.py')); },
+    grade(d) {
+      const f = lang === 'js' ? 'hidden_feature2.js' : 'hidden_feature2.py';
+      put(d, f, rd(f));
+      const pass = passCount(d, f), total = 12;
+      const vis = visibleOk(d);
+      return { score: vis ? pass / total : 0, hiddenPass: pass, total, visibleOk: vis, locAdded: loc(readFileSync(join(d, L.mod), 'utf8')) - loc(GOOD) };
     },
   };
   return tasks;
