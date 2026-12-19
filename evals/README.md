@@ -75,10 +75,9 @@ A rule ships only if it is at least as good as the re-measured 0.3.1 arm in ever
 
 ## Candidate core: crux-core6 (not measured yet)
 
-`arms/crux-core6.md` is the shipped core (core5) with two changes, both from the 2026-12-19 skill review: extra fixes found by the sibling sweep are listed separately in the report, so a reader can see what went beyond the request, and "run the checks once" yields to a skill that runs them at each step (tdd, plan, debug). Since 0.5.2 the second change is also handled at no always-on cost: `tdd`, `plan` and `debug` each say that their step-by-step checks replace the run-once habit, so the core and those skills no longer pull against each other even with core5. core6 is still worth measuring for the first change. It replaces the shipped text only if it passes the gate against core5:
+`arms/crux-core6.md` is the shipped core (core5) with one change from the 2026-12-19 skill review: fixes found by the sibling sweep, beyond what the request named, are listed separately in the report, so a reader can see what went past the request. It adds 7 words and stays inside the core's 170-word budget. (The review's other finding, the run-once habit against `tdd`, `plan` and `debug`, is fixed in those skills since 0.5.2.) It replaces the shipped text only if it passes the gate against core5:
 
 ```bash
-node evals/run.mjs --harness claude --model haiku --arms none,crux-core5,crux-core6 --reps 3
-node evals/rescore.mjs evals/results/*.jsonl > /tmp/rescored.jsonl && node evals/report.mjs /tmp/rescored.jsonl
+node evals/run.mjs --harness claude --model haiku --arms none,crux-core5,crux-core6 --reps 3 --clean
+node evals/report.mjs evals/results/*.jsonl
 ```
-
