@@ -1,6 +1,6 @@
 ---
 name: guard
-description: "Use before destructive or shared-state commands: hard reset, discarding uncommitted work, deleting branches, files or data, force push, publishing."
+description: "Check a destructive or shared-state command before running it: hard reset, discarding work, deleting branches, files or data, force push, publishing."
 ---
 
 # guard
@@ -9,7 +9,9 @@ Before any command that destroys work or changes shared state, stop and check it
 
 ## Needs the user's explicit go-ahead
 
-- `git push` of any kind, force pushes above all; `git reset --hard`; `git clean -f`; `git branch -D`; `git checkout .` or `git restore .` over uncommitted work; rewriting published history.
+A request that names the action and its target is the go-ahead for it: "open a PR" covers pushing the new branch, "get CI green" covers pushing fixes to that PR's branch, "answer the review" covers replying on that PR's threads. Anything beyond that target still needs asking.
+
+- A force push or any push to the default or a shared branch; any push the request did not name; `git reset --hard`; `git clean -f`; `git branch -D`; `git checkout .` or `git restore .` over uncommitted work; rewriting published history.
 - `rm -r`, `find -delete`, `truncate`, `dd`, `mkfs`, overwriting a file you have not read.
 - Dropping, truncating or migrating a database or table; deleting cloud resources; changing production config, secrets or permissions.
 - Publishing a package, tag, release or deploy; merging; closing or commenting on issues and PRs in the user's name.
@@ -24,6 +26,6 @@ Before any command that destroys work or changes shared state, stop and check it
 
 ## Protected by default
 
-The default branch, anything outside the working folder, dotfiles and credentials, and any path the user names as frozen. Do not edit these; ask first.
+Committing to the default branch; anything outside the working folder, including dotfiles and credentials in the home directory; any path the user names as frozen. Do not change these; ask first.
 
 If a command is blocked or refused, do not look for a way around it. Explain what you wanted to do and ask.

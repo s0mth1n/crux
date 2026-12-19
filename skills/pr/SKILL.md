@@ -7,10 +7,10 @@ description: "Open, clean up or answer review on a pull request: branch, focused
 
 ## Open a PR
 
-1. Start from a clean tree on a new branch cut from the latest base. One change set per branch.
+1. Put the work on a new branch cut from the latest base; carry uncommitted work over, never discard it. One change set per branch.
 2. Make focused commits; each one builds and passes on its own. Group by dependency order: schema or API, core logic, wiring, surface, tests.
 3. Run the full check before pushing. Do not push if it fails or if you did not run it.
-4. Write the PR for a reader who has not seen the work: what changed and why, the files that matter, risk and rollout, and the evidence (commands run, results). Separate generated or mechanical files from logic. No filler.
+4. Write the PR for a reader who has not seen the work: what changed and why, the files that matter, risk and rollout, and the evidence (commands run, results). Follow the repo's PR template and contributing guide if it has them. Separate generated or mechanical files from logic. No filler.
 5. Report the branch name, the PR link and what you checked.
 
 ## Make an existing PR easier to review
