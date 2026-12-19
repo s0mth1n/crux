@@ -117,6 +117,8 @@ Diversity is not quality; no judge model was used.
 | game idea | 0.75 | 1.00 (did not fire) | 0.38 |
 | poster | 0.38 | 0.50 (did not fire) | 0.00 |
 
+Second version (random start for thin briefs, wider description; 8 more reps, haiku, skills mode): the skill loaded in 1 of 8 name runs, 0 of 8 game runs and 4 of 8 poster runs. Stock-word rate: names 0.13, game 1.00, poster 0.13 (no skill: 0.38, 0.75, 0.38). So it helps when it loads and haiku often does not load it; the game task never triggered it even with game ideas in the description.
+
 As always-on text (145 words): stock 0.50 to 0.00 on names, 0.75 to 0.00 on posters, 1.00 to 0.88 on games; tokens within +5%. antialgorithm lowers similarity and cliches more, at +130% to +156% tokens on Claude (+29% to +41% on agy), so it is not bundled. `crux-creative` fires only when the prompt is plainly about naming. On the other two tasks it did not load. Treat it as a modest, cheap skill, not a proven one.
 
 ## Literature caveat
