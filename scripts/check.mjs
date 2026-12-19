@@ -32,6 +32,24 @@ for (const mp of ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace
 }
 for (const m of manifests) { const n = JSON.parse(read(m)).name; if (n !== plugin.name) fail(`${m}: name "${n}" is not "${plugin.name}"`); }
 
+// 2b. Cursor manifests use only the keys of Cursor's schemas (github.com/cursor/plugins, schemas/), which reject any other key,
+// and every component path they declare is relative and exists.
+const CURSOR_KEYS = {
+  plugin: 'name displayName description version minClientVersions author publisher homepage repository license logo keywords category tags commands agents skills rules hooks variables mcpServers',
+  marketplace: 'name owner metadata plugins', entry: 'name source description minClientVersions', person: 'name email',
+};
+const extra = (obj, keys, where) => { for (const k of Object.keys(obj ?? {})) if (!CURSOR_KEYS[keys].split(' ').includes(k)) fail(`${where}: key "${k}" is not in Cursor's schema`); };
+{
+  const cp = JSON.parse(read('.cursor-plugin/plugin.json')), cm = JSON.parse(read('.cursor-plugin/marketplace.json'));
+  extra(cp, 'plugin', '.cursor-plugin/plugin.json'); extra(cp.author, 'person', '.cursor-plugin/plugin.json author');
+  extra(cm, 'marketplace', '.cursor-plugin/marketplace.json'); extra(cm.owner, 'person', '.cursor-plugin/marketplace.json owner');
+  for (const e of cm.plugins) extra(e, 'entry', `.cursor-plugin/marketplace.json plugin ${e.name}`);
+  if (cp.description !== plugin.description) fail('.cursor-plugin/plugin.json: description differs from .claude-plugin/plugin.json');
+  for (const k of ['logo', 'skills', 'rules', 'agents', 'commands', 'hooks']) for (const p of [cp[k]].flat().filter(x => typeof x === 'string')) {
+    if (p.startsWith('/') || p.split('/').includes('..') || !existsSync(join(root, p))) fail(`.cursor-plugin/plugin.json: ${k} path "${p}" must be relative and exist`);
+  }
+}
+
 // 3. Skills: frontmatter, size, word budget, no harness-specific tool names in the body.
 // Skills are general: no language, framework or test-runner names in the text (git and PR skills are about git by design).
 const STACK_NAMES = /\b(python|javascript|typescript|node\.?js|pytest|unittest|jest|vitest|npm|pip|cargo|golang|rustc|java|ruby|django|flask|react|try\/except|try\/catch)\b|\.(py|js|ts|rs|go|rb)\b/i;
@@ -75,7 +93,7 @@ console.log(`description words: ${descTotal} / ${DESC_WORDS_TOTAL} (auto-invocab
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
 const ht = run('node', ['scripts/test-hooks.mjs']);
 if (ht.status !== 0) fail(`hook tests: ${(ht.stderr || ht.stdout).trim().split('\n').slice(0, 3).join(' | ')}`);
-for (const f of ['claude-hooks/hooks.json', 'claude-hooks/session-start.mjs', 'claude-hooks/guard.mjs', 'rules/crux.md']) if (!existsSync(join(root, f))) fail(`${f} missing`);
+for (const f of ['claude-hooks/hooks.json', 'claude-hooks/session-start.mjs', 'claude-hooks/guard.mjs', 'rules/crux.md', 'cursor-rules/crux.mdc']) if (!existsSync(join(root, f))) fail(`${f} missing`);
 for (const [cmd, args] of [['claude', ['plugin', 'validate', '.']], ['agy', ['plugin', 'validate', '.', '--strict']]]) {
   const r = run(cmd, args);
   if (r.error) console.log(`skip: ${cmd} not installed`);

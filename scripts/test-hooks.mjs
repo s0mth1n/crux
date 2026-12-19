@@ -1,17 +1,18 @@
-// Tests for the Claude hooks and the generated agy rule. Exits non-zero on the first failure.
+// Tests for the Claude hooks and the generated agy and Cursor rules. Exits non-zero on the first failure.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, unlinkSync, existsSync as ex } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coreBody, ruleText } from './sync.mjs';
+import { coreBody, ruleText, cursorRuleText } from './sync.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let bad = 0, checks = 0;
 const check = (name, ok) => { checks++; if (!ok) { bad++; console.error('FAIL ' + name); } };
 
-// agy rule is generated from the core skill and must not drift.
+// The agy and Cursor rules are generated from the core skill and must not drift.
 check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'rules/crux.md'), 'utf8') === ruleText());
+check('cursor-rules/crux.mdc matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'cursor-rules/crux.mdc'), 'utf8') === cursorRuleText());
 
 // session-start prints exactly the core body and exits 0; with no skill file it prints nothing and still exits 0.
 const SS = join(root, 'claude-hooks/session-start.mjs');
