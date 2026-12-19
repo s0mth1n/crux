@@ -123,3 +123,7 @@ https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no co
 ## README structure
 
 The README layout borrows two ideas, written in our own words. From [mattpocock/skills](https://github.com/mattpocock/skills): framing the pack around failure modes agents have, each pointing to the skill that fixes it; splitting skills into model-invoked and user-invoked; and warning that installing the plugin and also copying the skill folders loads every skill twice. From [obra/superpowers](https://github.com/obra/superpowers): install steps per harness and a "When something goes wrong" section.
+
+## Anthropic skill guidance
+
+[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills docs](https://code.claude.com/docs/en/skills). Ideas only; no text copied. The text review of every skill used their checklist (a description says what the skill does and when to use it, the key use case first, one term per idea, concrete steps over vague ones), and `crux:skill` now asks for the key use case first in a description.
