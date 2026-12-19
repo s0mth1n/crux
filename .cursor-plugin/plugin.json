@@ -7,6 +7,7 @@
     "name": "s0mth1n"
   },
   "license": "MIT",
+  "logo": "assets/logo.svg",
   "keywords": [
     "crux",
     "workflow",
@@ -22,6 +23,7 @@
     "testing"
   ],
   "skills": "./skills/",
+  "rules": "./cursor-rules/crux.mdc",
   "homepage": "https://github.com/s0mth1n/crux",
   "repository": "https://github.com/s0mth1n/crux"
 }

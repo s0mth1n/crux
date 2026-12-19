@@ -17,7 +17,15 @@ Antigravity CLI (`agy plugin validate . --strict` passes; install tested into a 
 agy plugin install https://github.com/s0mth1n/crux
 ```
 
-Any agent that reads `SKILL.md` folders: copy the folders you want from `skills/` into its skills directory. You get the skills but not the hooks. Cursor: `.cursor-plugin/` manifests are present, untested.
+Cursor (manifests checked against the schemas in [cursor/plugins](https://github.com/cursor/plugins/tree/main/schemas); not yet run in a live Cursor session). In Agent chat:
+
+```
+/add-plugin https://github.com/s0mth1n/crux
+```
+
+Or, to try a local checkout, symlink it to `~/.cursor/plugins/local/crux`. You get the skills and the core as an always-on rule (`cursor-rules/crux.mdc`), not the hooks.
+
+Any agent that reads `SKILL.md` folders: copy the folders you want from `skills/` into its skills directory. You get the skills but not the hooks.
 
 Install each agent one way only. If you install the plugin and also copy the folders into `~/.claude/skills`, Claude Code loads both, so every skill shows up twice and costs twice the context.
 
@@ -74,7 +82,7 @@ You can add context after the slash command, for example `/crux:design the cache
 - **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables, infrastructure teardown and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
 - **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
 
-`node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
+`node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session. In Cursor, `cursor-rules/crux.mdc` does the same with `alwaysApply: true`, also untested live. Cursor hooks use their own format and events, so the Claude hooks are not wired up there.
 
 ## When something goes wrong
 
@@ -97,9 +105,10 @@ Full tables and spreads: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 ```
 .claude-plugin/        plugin.json, marketplace.json
 .antigravity-plugin/   plugin.json
-.cursor-plugin/        manifests (untested)
+.cursor-plugin/        plugin.json, marketplace.json (not run in a live Cursor session)
 claude-hooks/          SessionStart, PreToolUse and PostToolUseFailure hooks (Claude Code)
 rules/crux.md          always-on rule (Antigravity), generated from skills/crux
+cursor-rules/crux.mdc  always-on rule (Cursor), generated from skills/crux
 skills/<name>/SKILL.md 23 skills: the core plus 22 toolkit skills (17 auto, 5 typed-only)
 scripts/check.mjs      versions, limits, no tool or language names, hook tests, validators
 evals/                 eval harness, tasks and raw results (evals/README.md)
