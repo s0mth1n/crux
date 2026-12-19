@@ -9,7 +9,7 @@ Cut what adds no information. Keep what carries behavior, meaning or a reason.
 
 ## Code
 
-Scope: the diff against the base branch (default `main`) plus the working tree, or the files named. Touch only lines this change introduced unless told otherwise. Match the file's existing style.
+Scope: the diff against the base branch (the repository's default branch unless named) plus the working tree, or the files named. Touch only lines this change introduced unless told otherwise. Match the file's existing style.
 
 Remove:
 - Comments that restate the code ("increment i", "return the result"). Keep a comment that gives a reason, a constraint, a ticket or a known limit, in one line.
