@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "crux",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "A small always-on core method for lean, verified coding (smallest complete change, sweep for sibling bugs, doc-derived tests, a plain report of what was run), 22 on-demand engineering skills, and Claude Code hooks that ask before destructive commands and break retry loops.",
   "author": {
     "name": "s0mth1n"
