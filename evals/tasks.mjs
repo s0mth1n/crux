@@ -9,6 +9,10 @@ const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const put = (dir, name, text) => { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); };
 const sh = (cmd, args, dir, env = {}) => spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env } });
 const words = t => t.split(/\s+/).filter(Boolean).length;
+// Refactor score: behavior kept (hidden tests passing / 3) times how much duplication went. Full credit at half the
+// original lines (the reference solutions reach 0.50 in Python and 0.37 in JS); an untouched file scores 0.
+// Before 2026-12-19 the score was behavior alone, which every recorded run maxed out; evals/rescore.mjs re-scores old rows.
+export const refactorScore = (behavior, ratio) => { const dedup = Math.max(0, Math.min(1, (1 - ratio) / 0.5)); return { score: +(behavior * dedup).toFixed(3), behavior: +behavior.toFixed(3), dedup: +dedup.toFixed(3) }; };
 const mutate = (src, muts) => muts.reduce((s, m) => { if (!s.includes(m.find)) throw new Error('mutation target missing: ' + m.fn); return s.replace(m.find, m.replace); }, src);
 
 // Per-language differences: running code, counting lines, file names, prompts.
@@ -34,6 +38,9 @@ export function makeTasks(lang) {
   const loc = text => text.split('\n').map(l => l.trim()).filter(l => l && !L.comment(l)).length;
   const MUTATIONS = JSON.parse(rd('mutations.json'));
   const GOOD = rd(L.mod), BUGGY = mutate(GOOD, MUTATIONS), PLANTED = MUTATIONS.map(m => m.fn);
+  // DOC_TRUE: GOOD with the places where the reference code disagrees with its own docs brought in line with the docs.
+  // A test suite that asserts the documented behavior there has found a real bug; the tests cell grades it against DOC_TRUE.
+  const DOC_TRUE = existsSync(join(FIX, lang, 'docfix.json')) ? mutate(GOOD, JSON.parse(rd('docfix.json'))) : GOOD;
   const t = id => `${id}-${lang}`;
   const hiddenGroups = d => { // { name: ok } from the hidden runner's output
     if (lang === 'js') {
@@ -71,19 +78,25 @@ export function makeTasks(lang) {
     grade(d) {
       const tf = readdirSync(d).filter(f => L.testRe.test(f));
       if (!tf.length) return { score: 0, why: 'no test file' };
-      const base = L.suite(d);
+      let base = L.suite(d), ref = GOOD, docMismatch = false;
+      if (base.status !== 0 && DOC_TRUE !== GOOD) { // retry against the documented behavior
+        writeFileSync(join(d, L.mod), DOC_TRUE);
+        const alt = L.suite(d);
+        writeFileSync(join(d, L.mod), GOOD);
+        if (alt.status === 0) { base = alt; ref = DOC_TRUE; docMismatch = true; }
+      }
       if (base.status !== 0) return { score: 0, why: 'tests fail on correct code', out: ((base.stderr || '') + (base.stdout || '')).slice(-300) };
       const killed = [];
       for (const m of MUTATIONS) {
         const md = join(d, '..', 'mut-' + m.fn);
         rmSync(md, { recursive: true, force: true }); mkdirSync(md, { recursive: true });
         for (const f of tf) copyFileSync(join(d, f), join(md, f));
-        writeFileSync(join(md, L.mod), mutate(GOOD, [m]));
+        writeFileSync(join(md, L.mod), mutate(ref, [m]));
         if (L.suite(md).status !== 0) killed.push(m.fn);
         rmSync(md, { recursive: true, force: true });
       }
       const body = tf.map(f => readFileSync(join(d, f), 'utf8')).join('\n');
-      return { score: killed.length / MUTATIONS.length, killed, testCount: (body.match(lang === 'js' ? /\b(test|it)\(/g : /def test/g) || []).length, testLoc: loc(body) };
+      return { score: killed.length / MUTATIONS.length, killed, docMismatch, testCount: (body.match(lang === 'js' ? /\b(test|it)\(/g : /def test/g) || []).length, testLoc: loc(body) };
     },
   };
 
@@ -131,7 +144,7 @@ export function makeTasks(lang) {
       put(d, lang === 'js' ? 'pricing_orig.js' : 'pricing_orig.py', rd(L.names.pricing));
       const f = lang === 'js' ? 'hidden_pricing.js' : 'hidden_pricing.py'; put(d, f, rd(f));
       const pass = passCount(d, f), now = loc(readFileSync(join(d, L.names.pricing), 'utf8')), was = loc(rd(L.names.pricing));
-      return { score: pass / 3, loc: now, locWas: was, locRatio: +(now / was).toFixed(2) };
+      return { ...refactorScore(pass / 3, now / was), loc: now, locWas: was, locRatio: +(now / was).toFixed(2) };
     },
   };
 

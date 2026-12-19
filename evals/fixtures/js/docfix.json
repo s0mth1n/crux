@@ -1,0 +1,4 @@
+[
+  { "fn": "splitCents", "why": "the docs say the parts sum to total; with a negative total, % returns a negative remainder and the parts sum to less", "find": "const extra = total % parts;", "replace": "const extra = total - base * parts;" },
+  { "fn": "DailyQuota", "why": "the docs say per calendar day; the code compares exact timestamps", "find": "if (this.day === null || today.getTime() !== this.day.getTime()) {", "replace": "if (this.day === null || today.toISOString().slice(0, 10) !== this.day.toISOString().slice(0, 10)) {" }
+]

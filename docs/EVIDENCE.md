@@ -8,6 +8,25 @@ Models: Claude Code with haiku (main) and Sonnet (check); Antigravity `agy` defa
 
 A rule or skill ships only if it is at least as good as no rules in every cell, with tokens justified by a real gain. Toolkit skills also need a distinct job, portable text and a trigger test.
 
+## Grader changes (2026-12-19)
+
+Two cells could not show what they were meant to show, so their graders changed. Raw rows are untouched; `node evals/rescore.mjs evals/results/*.jsonl` re-scores what can be re-scored from a row.
+
+- **refactor:** the score was behavior alone, and all 278 recorded refactor runs scored 1.00, so the cell could never show a gain or a loss. It is now behavior times how much duplication went: full credit at half the original lines (the reference solutions reach 0.50 in Python and 0.37 in JS), and an untouched file scores 0. Rows carry `loc` and `locWas`, so every old run was re-scored:
+
+| Re-scored refactor (py / js) | none | crux |
+|---|---|---|
+| haiku, instr, core5 (9 reps vs 12) | 0.70 / 0.68 | 0.87 / 0.93 |
+| haiku, skills, full plugin (27 and 24 reps vs 21 and 18) | 0.76 / 0.72 | 0.86 / 0.91 |
+| agy, instr, crux-core (6 reps) | 0.87 / 0.85 | 0.93 / 0.92 |
+
+  So the "smallest complete change" rule was paying off all along on refactor, and the old grader hid it. Spreads are wide (none on haiku js runs 0.38 to 1.00), so read these as a direction, not a precise size. The re-scored means of the other arms are in the rescore output; ponytail stays strongest on refactor (1.00 / 0.94 on haiku).
+- **tests:** a suite that failed on the reference module scored 0, even when it failed only because it asserted what the docs say in the two places where `period.js` disagrees with its own docs (a negative split that does not sum to the total, and a quota that compares timestamps instead of calendar days). Those places are now listed in `evals/fixtures/js/docfix.json`. If a suite fails on the reference but passes on the doc-true version, it is graded against the doc-true version and the row records `docMismatch: true`. Suites that pass on the reference score exactly as before, so earlier passing rows stay comparable. The two tests-js zeros in the confirmation run cannot be re-scored (their test files were not kept); re-run the cell to replace them:
+
+  ```bash
+  node evals/run.mjs --harness claude --model haiku --mode skills --arms none,crux --tasks tests-js,tests-py --reps 9
+  ```
+
 ## Core v0.4.0 (the shipped text) and why it replaced the first 0.4 core
 
 The first 0.4 core (110 words) gained on fix tasks but cost +27% tokens and lost JavaScript test-writing. I read the tool traces: most of the extra turns were the model verifying its work (running the real suite, validating its output), plus several small edits. Research did not offer a cheap fix: output prose is about 1% of agent tokens ([trajectory-reduction study](https://arxiv.org/html/2509.23586v1)), a caveman-style terse skill measured 8.5% in real sessions rather than the advertised 65% ([JetBrains](https://blog.jetbrains.com/ai/2026/07/speak-to-ai-agents-like-cavemen-tosave-tokens/)), and shortening can force extra work ([GitHub](https://github.blog/engineering/how-we-make-ai-coding-more-cost-efficient-without-sacrificing-task-quality/)). So I tested four variants as always-on text (haiku, 12 cells, 3 reps, 36 runs each):

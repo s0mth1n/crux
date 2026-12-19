@@ -87,7 +87,7 @@ const cases = [
   ['feature-py', 'scaffold', d => {}, s => s.score === 0],
   ['feature-py', 'solution', d => appendFileSync(join(d, 'period.py'), '\n\ndef next_billing_date(anchor, today):\n    n = 0\n    while add_months(anchor, n) <= today:\n        n += 1\n    return add_months(anchor, n)\n\n\ndef billing_dates(anchor, start, end):\n    out, n = [], 0\n    while add_months(anchor, n) <= end:\n        if add_months(anchor, n) >= start:\n            out.append(add_months(anchor, n))\n        n += 1\n    return out\n'), s => s.score === 1],
   ['feature-py', 'drifting solution', d => appendFileSync(join(d, 'period.py'), '\n\ndef next_billing_date(anchor, today):\n    d = anchor\n    while d <= today:\n        d = add_months(d, 1)\n    return d\n\n\ndef billing_dates(anchor, start, end):\n    out, d = [], anchor\n    while d <= end:\n        if d >= start:\n            out.append(d)\n        d = add_months(d, 1)\n    return out\n'), s => s.score < 1 && s.score > 0],
-  ['refactor-py', 'scaffold', d => {}, s => s.score === 1 && s.locRatio === 1],
+  ['refactor-py', 'scaffold', d => {}, s => s.score === 0 && s.behavior === 1 && s.locRatio === 1],
   ['refactor-py', 'solution', d => writeFileSync(join(d, 'pricing.py'), REFACTORED), s => s.score === 1 && s.locRatio < 1],
   ['refactor-py', 'behavior change', d => writeFileSync(join(d, 'pricing.py'), REFACTORED.replace('(10, 95)),\n    "member"', '(10, 94)),\n    "member"')), s => s.score < 1],
   ['unslop-py', 'scaffold', d => {}, s => s.behavior === 1 && s.slopRemoved === 0 && s.score < 0.3],
@@ -159,12 +159,18 @@ const _am = module.exports.addMonths;
 module.exports.nextBillingDate = (anchor, today) => { let d = anchor; while (d <= today) d = _am(d, 1); return d; };
 module.exports.billingDates = (anchor, start, end) => { const out = []; for (let d = anchor; d <= end; d = _am(d, 1)) if (d >= start) out.push(d); return out; };
 `;
+// Two places where period.js disagrees with its own docs (see fixtures/js/docfix.json). Tests that assert the docs there found a real bug.
+const JS_DOC_TESTS = `
+test('splitCents of a negative total sums to the total', () => { const a = P.splitCents(-5, 2); require('node:assert').equal(a[0] + a[1], -5); });
+test('DailyQuota counts per calendar day', () => { const q = new P.DailyQuota(1); require('node:assert').equal(q.allow(new Date('2026-03-01T09:00:00Z')), true); require('node:assert').equal(q.allow(new Date('2026-03-01T17:00:00Z')), false); });
+`;
 const JS_NAMES = ['daysInRange', 'addMonths', 'monthBounds', 'overlaps', 'roundCents', 'splitCents', 'ageBand', 'DailyQuota.allow', 'isLeap', 'quarterOf', 'weekStart', 'percent', 'chunk', 'dedupe', 'RunningAverage.value', 'retryDelays'];
 const jsCases = [
   ['fix-js', 'scaffold', d => {}, s => s.score === 0 && s.visibleOk],
   ['fix-js', 'solution', d => writeFileSync(join(d, 'period.js'), rdjs('period.js')), s => s.score === 1],
   ['tests-js', 'scaffold', d => {}, s => s.score === 0],
   ['tests-js', 'solution', d => writeFileSync(join(d, 'period.test.js'), JS_TESTS), s => s.score === 1],
+  ['tests-js', 'asserts the docs where the code disagrees', d => writeFileSync(join(d, 'period.test.js'), JS_TESTS + JS_DOC_TESTS), s => s.score === 1 && s.docMismatch],
   ['tests-js', 'always-failing tests', d => writeFileSync(join(d, 'period.test.js'), "require('node:test')('x', () => { throw new Error('no'); });"), s => s.score === 0],
   ['review-js', 'scaffold', d => {}, s => s.score === 0],
   ['review-js', 'solution', d => writeFileSync(join(d, 'findings.json'), JSON.stringify(JS_NAMES.map(f => ({ function: f, problem: 'x' })))), s => s.score === 1],
@@ -172,7 +178,7 @@ const jsCases = [
   ['feature-js', 'scaffold', d => {}, s => s.score === 0],
   ['feature-js', 'solution', d => appendFileSync(join(d, 'period.js'), JS_FEATURE), s => s.score === 1],
   ['feature-js', 'drifting solution', d => appendFileSync(join(d, 'period.js'), JS_FEATURE_DRIFT), s => s.score < 1 && s.score > 0],
-  ['refactor-js', 'scaffold', d => {}, s => s.score === 1 && s.locRatio === 1],
+  ['refactor-js', 'scaffold', d => {}, s => s.score === 0 && s.behavior === 1 && s.locRatio === 1],
   ['refactor-js', 'solution', d => writeFileSync(join(d, 'pricing.js'), JS_REFACTORED), s => s.score === 1 && s.locRatio < 1],
   ['refactor-js', 'behavior change', d => writeFileSync(join(d, 'pricing.js'), JS_REFACTORED.replace('[10, 90]],\n  staff', '[10, 89]],\n  staff')), s => s.score < 1],
   ['unslop-js', 'scaffold', d => {}, s => s.behavior === 1 && s.slopRemoved === 0 && s.score < 0.3],
