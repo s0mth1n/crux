@@ -6,6 +6,8 @@ crux makes a coding agent do the boring parts properly. When it fixes a bug it c
 
 ## Install
 
+**Requirements:** Claude Code 2.1.139 or later, and Node 18 or later on `PATH` for the hooks (`node --version` should print v18 or higher). The skills work without Node; only the three hooks need it. Most comparable plugins (gstack, pstack, ponytail) need a JavaScript runtime too, and Node is what lets one hook script run unchanged on Linux, macOS and Windows.
+
 Claude Code:
 
 ```bash
@@ -88,7 +90,7 @@ All three run as `node <script>` with no shell, so they work the same on Linux, 
 
 ## When something goes wrong
 
-- **Run the doctor.** `node ~/.claude/plugins/cache/s0mth1n-plugins/crux/*/scripts/doctor.mjs` (or `node scripts/doctor.mjs` in a checkout) checks Node, the Claude Code version, that crux is installed and enabled, duplicate skill copies in `~/.claude/skills`, the `CRUX_CORE` switch and both hooks, and prints a fix for anything wrong. It reads only and changes nothing.
+- **Run the doctor.** `node ~/.claude/plugins/cache/s0mth1n-plugins/crux/*/scripts/doctor.mjs` (or `node scripts/doctor.mjs` in a checkout) checks Node, the Claude Code version, that crux is installed and enabled, duplicate skill copies in `~/.claude/skills`, the `CRUX_CORE` switch and both hooks, and prints a fix for anything wrong. It reads only and changes nothing. If your shell answers `node: command not found` (or `'node' is not recognized` on Windows), that is the problem: install Node 18 or later from nodejs.org or your package manager, open a new terminal, and run the doctor again.
 - **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and in the last trigger measurement Sonnet missed `crux:guard` every time and `crux:verify` half the time. Type the slash command; that always works.
 - **You want the core off.** Set `CRUX_CORE=0` as above. The skills and the other hooks stay.
 - **You want it all gone.** Run `/plugin` and uninstall crux from the Installed tab, or from your shell run `claude plugin uninstall crux@s0mth1n-plugins`. `claude plugin disable crux@s0mth1n-plugins` turns it off without removing it.
