@@ -13,13 +13,13 @@ const check = (name, ok) => { if (!ok) { bad++; console.error('FAIL ' + name); }
 check('rules/crux.md matches skills/crux/SKILL.md (run: node scripts/sync.mjs)', readFileSync(join(root, 'rules/crux.md'), 'utf8') === ruleText());
 
 // session-start prints exactly the core body and exits 0; with no skill file it prints nothing and still exits 0.
-const ss = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: root } });
+const ss = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: root } });
 check('session-start exits 0', ss.status === 0);
 check('session-start prints the core body', ss.stdout.trim() === coreBody().trim());
 const none = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '1', CLAUDE_PLUGIN_ROOT: '/nonexistent' } });
 check('session-start without the skill file is silent and exits 0', none.status === 0 && none.stdout === '');
-const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '', CLAUDE_PLUGIN_ROOT: root } });
-check('session-start is silent unless CRUX_CORE=1', off.status === 0 && off.stdout === '');
+const off = spawnSync('sh', [join(root, 'claude-hooks/session-start.sh')], { encoding: 'utf8', env: { ...process.env, CRUX_CORE: '0', CLAUDE_PLUGIN_ROOT: root } });
+check('session-start is silent when CRUX_CORE=0', off.status === 0 && off.stdout === '');
 
 // guard: [command, shouldAsk]
 const CASES = [

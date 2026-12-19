@@ -4,7 +4,7 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 
 ## What you get
 
-**Core method (110 words, about 150 tokens).** Always on in Antigravity. In Claude Code it is off by default; see Hooks. Smallest complete change; after fixing a reported bug, check the rest of the touched file against its documentation; tests take expected values from the documentation and cover both sides of each boundary; finish with one line saying what was run and what was not.
+**Core method (about 160 words, roughly 220 tokens).** Always on in both Claude Code (session hook) and Antigravity (rule). Smallest complete change; after fixing a reported bug, check the rest of the touched file against its documentation; tests take expected values from the documentation, cover both sides of each boundary, and leave out a case where code and documentation disagree (reporting it instead); work in few steps and run the checks once after the last edit; finish with a short report of what changed, what was run and what was not, with no greeting, thanks or restating of the request.
 
 **Toolkit skills (loaded only when the task calls for them).** 22 skills, each with a distinct job. The 17 auto-invocable ones are described in about 20 words each, so idle cost is small.
 
@@ -23,12 +23,13 @@ An agent plugin with a small always-on method and a set of on-demand skills for 
 
 ## Hooks and rules
 
-- **Claude Code:** a `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks, and costs no tokens unless it fires. A `SessionStart` hook can load the core method into every session, but it is **off by default**: it cost about +30% tokens on Claude haiku for no net score gain (see Evidence). Turn it on by setting `CRUX_CORE=1`, for example `{"env": {"CRUX_CORE": "1"}}` in your Claude settings. 36 checks in `scripts/test-hooks.mjs`; the opt-in was also checked live (with `CRUX_CORE=1` the core text reaches the model, without it nothing is added).
+- **Claude Code:** a `PreToolUse` guard asks for confirmation before force pushes, `git reset --hard`, `git clean -f`, recursive deletes of root or home, `DROP TABLE` and similar. It asks; it never blocks, and costs no tokens unless it fires. A `SessionStart` hook loads the core method into every session. It is **on by default**; set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings, to turn it off. 36 checks in `scripts/test-hooks.mjs`; the opt-in was also checked live (by default the core text reaches the model; with `CRUX_CORE=0` nothing is added).
 - **Antigravity:** `rules/crux.md` is an always-on rule with the same core text. It passes `agy plugin validate --strict`; it has not been exercised in a live agy session.
 
 ## What the measurements say (short version)
 
-- The core is a clear gain on Antigravity's default model (fix tasks went from 0.13 to about 0.95 to 1.00) at about +9% tokens. On Claude haiku the full plugin with the core hook on scored 0.956 against 0.943 for no plugin (72 runs per arm), all of it in the fix cells, for about +31% tokens and cost. One cell, JavaScript test-writing, scored lower with the plugin (0.81 against 0.95) and is unresolved. On Sonnet the core was neutral.
+- The core is a clear gain on bug-fix tasks. On Claude haiku, full plugin with the hook on against no plugin (72 runs per arm): mean score 0.969 against 0.947, fix tasks 0.79 to 0.96 (Python) and 0.88 to 1.00 (JavaScript), no other cell meaningfully lower. It costs about +8% tokens and about +27% dollars, because the model writes more (more tests, a sweep for sibling bugs). On Antigravity the same core takes fix tasks from 0.13 to about 0.94 to 0.98.
+- Terse-output rules save little: research I found puts the model's own prose at about 1% of agent tokens, and a JetBrains test of a caveman-style skill measured 8.5% in real sessions. The no-thanks, no-preamble line is in the core because it is free, not because it fixes cost.
 - The toolkit skills almost never fire on plain engineering tasks. Measured idle overhead of the toolkit alone (18 skills at measurement time, before design and spec were added): about +3% tokens, within run-to-run noise. Most of the extra cost comes from the always-on core and hook.
 - Every other popular pack, pasted in as always-on text, scored at or below no rules on these tasks. That delivery is harsh for packs built to load on demand, so read it as "nothing worth copying into the always-on core", not "those packs are bad".
 - Small models fire toolkit skills unreliably. Sonnet fires most of them from natural prompts; `crux-guard` and `crux-verify` are the weak ones.

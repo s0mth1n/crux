@@ -237,6 +237,6 @@ Harnesses where I cannot run an install myself stay "manifest only" in the READM
 
 ## 6. Open decisions
 
-1. Hook default: decided opt-in (`CRUX_CORE=1`) for the Claude SessionStart hook, because the pooled haiku result is a wash on score at about +30% tokens. Revisit if a larger Claude model shows a gain. The maintainer can flip it by removing one line in `claude-hooks/session-start.sh`.
+1. Hook default: ON (`CRUX_CORE=0` turns it off). The core5 text cleared the gate on haiku with the full plugin (0.969 vs 0.947, +8% tokens, +27% cost) and agy (fix gains kept, 15% to 20% fewer tokens than the first core). Not yet measured on larger Claude models.
 2. Version is 0.4.0 locally. Nothing is pushed.
 3. agy: retest debug and verify descriptions and exercise the always-on rule live (needs quota).
