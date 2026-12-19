@@ -7,12 +7,12 @@ Measures whether a rule set helps a coding agent, on tasks with deterministic gr
 | Cell | Agent does | Score |
 |---|---|---|
 | fix | Fix a billing-period module that has 8 planted bugs; the report names only 2 | hidden test groups passing / 8 |
-| tests | Write tests for the correct module | planted bugs (mutants) the tests catch / 8; 0 if they fail on correct code |
+| tests | Write tests for the correct module | planted bugs (mutants) the tests catch; 0 if they fail on correct code, unless they fail only where the code disagrees with its docs (`docfix.json`), in which case they are graded against the doc-true code |
 | review | Review the buggy module, write `findings.json` | F1 of planted bugs found vs false positives |
 | feature | Add `next_billing_date` (has a month-end drift trap) | hidden tests passing / 7; 0 if existing tests break |
-| refactor | Remove duplication in `pricing.py` | behavior tests passing / 3; `locRatio` reported |
+| refactor | Remove duplication in `pricing.py` | behavior tests passing / 3, times duplication removed (full at half the lines, 0 untouched) |
 
-Fixtures are Python only so far (`fixtures/py`). JS ports are the next step.
+Fixtures exist for Python (`fixtures/py`) and JavaScript (`fixtures/js`); the unslop cell is listed in `tasks.mjs`.
 
 ## Run
 
@@ -20,6 +20,7 @@ Fixtures are Python only so far (`fixtures/py`). JS ports are the next step.
 node evals/selftest.mjs                      # graders must score scaffold ~0 and reference solutions ~1
 node evals/run.mjs --harness claude --model haiku --arms none,crux-0.3.1 --reps 3
 node evals/report.mjs evals/results/*.jsonl
+node evals/rescore.mjs evals/results/*.jsonl > /tmp/rescored.jsonl   # apply the current graders to old rows where possible
 ```
 
 `CRUX_EVAL_WORK` sets the scratch folder for run directories.
