@@ -86,7 +86,7 @@ The two routes are not identical, so compare arms within a harness, not across h
 
 ## Gate
 
-A rule ships only if it is at least as good as the re-measured 0.3.1 arm in every cell, over 3 or more reps with the spread reported, and the always-loaded text does not grow. See `plan.md`.
+A rule ships only if it is at least as good as the re-measured 0.3.1 arm in every cell, over 3 or more reps with the spread reported, and the always-loaded text does not grow. See `docs/plan-2026-12.md`.
 
 ## Run log notes
 
