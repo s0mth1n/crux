@@ -120,6 +120,10 @@ https://ccsafetynet.com/docs/reference/blocked-commands (license not stated on t
 
 https://github.com/microsoft/TokenEconomizer (Microsoft, MIT). Ideas only; no code or text copied. The loop nudge hook follows its failure-loop guard (a counter of repeated failures, one redirect, never a stop), without the judge model. The repository-facts line in `crux:orient` follows its micro-skills (keep facts that took a failed attempt to learn). The README tip on unused tools follows its tool pruning. Their reported gains come from a learning runtime that crux does not include.
 
+## Trigger eval method
+
+The near-miss trigger cases in `evals/triggers.mjs` follow [agentskills.io, Optimizing skill descriptions](https://agentskills.io/skill-creation/optimizing-descriptions): test should-not-trigger prompts that share keywords with the skill, not unrelated ones; run each several times and judge a trigger rate against a threshold; fix false triggers by stating the skill's boundary, not by adding words from a failing prompt. Ideas only; no text copied. See `evals/README.md`.
+
 ## README structure
 
 The README layout borrows two ideas, written in our own words. From [mattpocock/skills](https://github.com/mattpocock/skills): framing the pack around failure modes agents have, each pointing to the skill that fixes it; splitting skills into model-invoked and user-invoked; and warning that installing the plugin and also copying the skill folders loads every skill twice. From [obra/superpowers](https://github.com/obra/superpowers): install steps per harness and a "When something goes wrong" section.

@@ -84,6 +84,14 @@ function run(prompt, dir, armFile, pluginDir) {
   });
 }
 
+// Trigger tasks: every expectation given must hold. expect: that skill fired. expectNone: no toolkit skill fired ('crux' itself
+// is always-on and never counts). expectNot: that skill did not fire (near-miss cases; others may, unless expect/expectNone say otherwise).
+function gradeTrigger(task, used) {
+  const toolkit = used.filter(x => x !== 'crux');
+  const ok = (!task.expect || used.includes(task.expect)) && (!task.expectNone || toolkit.length === 0) && (!task.expectNot || !used.includes(task.expectNot));
+  return { score: +ok, expect: task.expect || (task.expectNone ? 'none' : 'any'), ...(task.expectNot && { expectNot: task.expectNot }) };
+}
+
 async function one(arm, taskId, rep) {
   const task = TASKS[taskId];
   const dir = mkdtempSync(join(work, `${harness}-${arm.replace(/[^\w.-]/g, '_')}-${taskId}-${rep}-`));
@@ -115,7 +123,7 @@ async function one(arm, taskId, rep) {
     console.error(`INFRA FAILURE (exit ${r.code}, 0 tokens) ${arm} ${taskId} rep${rep}: not recorded. ${String(r.so).slice(0, 160)}`);
     process.exitCode = 4; process.exit(4);
   }
-  let grade; try { grade = task.grade(dir); if (task.expect || task.expectNone) { const u = used || []; const toolkit = u.filter(x => x !== 'crux'); grade = { score: task.expect ? +u.includes(task.expect) : +(toolkit.length === 0), expect: task.expect || 'none' }; } } catch (e) { grade = { score: 0, graderError: String(e).slice(0, 200) }; }
+  let grade; try { grade = task.grade(dir); if (task.expect || task.expectNone || task.expectNot) grade = gradeTrigger(task, used || []); } catch (e) { grade = { score: 0, graderError: String(e).slice(0, 200) }; }
   const rec = { harness, model, mode, arm, task: taskId, rep, ...grade, ms: r.ms, exit: r.code, cost: num(meta.total_cost_usd), turns: num(meta.num_turns), ...tokenUse(meta), skillsUsed: used, dir };
   appendFileSync(out, JSON.stringify(rec) + '\n');
   console.log(`${arm.padEnd(14)} ${taskId.padEnd(12)} rep${rep} score=${(+rec.score).toFixed(2)} ${Math.round(r.ms / 1000)}s${rec.cost != null ? ' $' + rec.cost.toFixed(3) : ''}${r.code ? ' exit=' + r.code : ''}`);
