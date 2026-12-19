@@ -11,5 +11,6 @@ disable-model-invocation: true
 3. Give each requirement an acceptance check someone could run or read off: a command, a test case or an observable result. A requirement with no check is a wish; rewrite it or cut it.
 4. List open questions and assumptions separately, with a default for each.
 5. If the work is larger than one session, split it into slices that each deliver something checkable and can be built in order.
+6. Have a fresh reader with no access to you list only questions where a wrong guess changes the result; answer them in the spec.
 
 Keep it short enough to read in a few minutes. Do not start building until the user accepts the spec.
