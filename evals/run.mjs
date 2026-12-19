@@ -17,23 +17,40 @@ const reps = +arg('reps', 1), conc = +arg('j', 1), timeoutS = +arg('timeout', 60
 const mode = arg('mode', 'instr'); // instr: arm text as always-on instructions. skills: arm is a skills folder installed as real skills.
 const work = process.env.CRUX_EVAL_WORK || join(tmpdir(), 'crux-eval');
 const out = arg('out', join(HERE, 'results', `${new Date().toISOString().slice(0, 10)}-${harness}.jsonl`));
+const clean = process.argv.includes('--clean'); // delete each run folder once its row is written (long sweeps otherwise fill the disk)
+for (const t of tasks) if (!TASKS[t]) throw new Error(`unknown task: ${t}`);
+const isTrigger = t => !!(t.expect || t.expectNone || t.expectNot);
+if (mode !== 'skills' && tasks.some(t => isTrigger(TASKS[t]))) throw new Error('trigger tasks only mean something in --mode skills');
 mkdirSync(work, { recursive: true }); mkdirSync(dirname(out), { recursive: true });
+// Staged plugins and arm files live in a folder of this sweep's own, so parallel sweeps sharing CRUX_EVAL_WORK never touch each other's.
+const sweep = mkdtempSync(join(work, 'sweep-'));
+const children = new Set();
+process.on('exit', () => { for (const p of children) p.kill('SIGKILL'); rmSync(sweep, { recursive: true, force: true }); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
 
 // skills mode: arm 'crux' = the repo as installed (skills + Claude hooks); 'crux-nohooks' = the repo's skills/ only; any other arm = evals/skillarms/<arm>/ (a folder of skill folders).
 const REPO = join(HERE, '..');
 const skillsSrc = a => (a === 'crux' || a === 'crux-nohooks' ? join(REPO, 'skills') : join(HERE, 'skillarms', a));
-function stagePlugin(a) { // claude needs a plugin dir; built once per arm per sweep
-  const d = join(work, 'stage-' + a.replace(/\W/g, '_'));
-  rmSync(d, { recursive: true, force: true }); mkdirSync(join(d, '.claude-plugin'), { recursive: true });
+const staged = new Map();
+function stagePlugin(a) { // claude needs a plugin dir; built once per arm per sweep (rebuilding it per run raced runs still reading it)
+  if (staged.has(a)) return staged.get(a);
+  const d = join(sweep, 'stage-' + a.replace(/\W/g, '_'));
+  mkdirSync(join(d, '.claude-plugin'), { recursive: true });
   writeFileSync(join(d, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'evalarm', version: '0.0.0', description: 'eval arm ' + a }));
   cpSync(skillsSrc(a), join(d, 'skills'), { recursive: true });
   if (a === 'crux') { // the real install: Claude hooks too, wired through the manifest like the repo's own
     cpSync(join(REPO, 'claude-hooks'), join(d, 'claude-hooks'), { recursive: true });
     writeFileSync(join(d, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'evalarm', version: '0.0.0', description: 'eval arm ' + a, hooks: './claude-hooks/hooks.json' }));
   }
+  staged.set(a, d);
   return d;
 }
 const armText = a => (a === 'none' ? null : readFileSync(join(HERE, 'arms', a.endsWith('.md') ? a : a + '.md'), 'utf8'));
+const armFiles = new Map();
+function armFileFor(a, text) { // written once per sweep: rewriting it per run truncated it under runs still starting up
+  if (!armFiles.has(a)) { const f = join(sweep, `arm-${a.replace(/\W/g, '_')}.md`); writeFileSync(f, text); armFiles.set(a, f); }
+  return armFiles.get(a);
+}
 
 function command(prompt, armFile, pluginDir) {
   if (harness === 'claude') {
@@ -78,9 +95,12 @@ function run(prompt, dir, armFile, pluginDir) {
     const [cmd, args, env] = command(prompt, armFile, pluginDir);
     const t0 = Date.now(); let so = '', se = '';
     const p = spawn(cmd, args, { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    children.add(p);
     const to = setTimeout(() => p.kill('SIGKILL'), timeoutS * 1000);
     p.stdout.on('data', c => (so += c)); p.stderr.on('data', c => (se += c));
-    p.on('close', code => { clearTimeout(to); res({ code, so, se, ms: Date.now() - t0 }); });
+    // A command that cannot start (not installed) emits 'error', not 'close'; unhandled it crashed the sweep with a stack trace.
+    p.on('error', e => { clearTimeout(to); children.delete(p); res({ code: -1, so: String(e), se: '', ms: Date.now() - t0 }); });
+    p.on('close', code => { clearTimeout(to); children.delete(p); res({ code, so, se, ms: Date.now() - t0 }); });
   });
 }
 
@@ -108,7 +128,7 @@ async function one(arm, taskId, rep) {
     }
   } else {
     const text = armText(arm);
-    if (text && harness === 'claude') { armFile = join(work, `arm-${arm.replace(/\W/g, '_')}.md`); writeFileSync(armFile, text); }
+    if (text && harness === 'claude') armFile = armFileFor(arm, text);
     if (text && harness === 'agy') writeFileSync(join(dir, 'AGENTS.md'), text);
   }
   const r = await run(task.prompt, dir, armFile, pluginDir);
@@ -123,9 +143,14 @@ async function one(arm, taskId, rep) {
     console.error(`INFRA FAILURE (exit ${r.code}, 0 tokens) ${arm} ${taskId} rep${rep}: not recorded. ${String(r.so).slice(0, 160)}`);
     process.exitCode = 4; process.exit(4);
   }
-  let grade; try { grade = task.grade(dir); if (task.expect || task.expectNone || task.expectNot) grade = gradeTrigger(task, used || []); } catch (e) { grade = { score: 0, graderError: String(e).slice(0, 200) }; }
+  let grade; try { grade = task.grade(dir); if (isTrigger(task)) grade = gradeTrigger(task, used || []); } catch (e) {
+    // The grader could not run its interpreter: that says nothing about the agent, so stop instead of recording a 0.
+    if (e.infra) { console.error(`INFRA FAILURE (grader) ${arm} ${taskId} rep${rep}: not recorded. ${e.message}`); process.exitCode = 4; process.exit(4); }
+    grade = { score: 0, graderError: String(e).slice(0, 200) };
+  }
   const rec = { harness, model, mode, arm, task: taskId, rep, ...grade, ms: r.ms, exit: r.code, cost: num(meta.total_cost_usd), turns: num(meta.num_turns), ...tokenUse(meta), skillsUsed: used, dir };
   appendFileSync(out, JSON.stringify(rec) + '\n');
+  if (clean) rmSync(dir, { recursive: true, force: true });
   console.log(`${arm.padEnd(14)} ${taskId.padEnd(12)} rep${rep} score=${(+rec.score).toFixed(2)} ${Math.round(r.ms / 1000)}s${rec.cost != null ? ' $' + rec.cost.toFixed(3) : ''}${r.code ? ' exit=' + r.code : ''}`);
   return rec;
 }
