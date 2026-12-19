@@ -116,6 +116,10 @@ The claude CLI could not sign in inside the build container, so this run used he
 
 What this does not measure: the rules sat in the prompt, so it does not test real plugin loading, skill triggering or the hooks; the model is Opus, not haiku, which narrows every gap; 2 reps per cell is enough to see the large gaps (fix, refactor) but not the 0.03 ones; and the vendor packs were pasted whole, while they are built to load skill by skill.
 
+## core6 against the shipped core (Claude Opus helper agents, fix cells, 2 reps, 2026-12-19)
+
+core6 adds "listing each such fix separately in your report" to the sweep line (169 words against 163). On fix-py and fix-js both arms scored the same on every run (0.94 and 1.00), fixed the same bugs (13 and 14 beyond the two reported) and spent the same tokens within noise. With no gain on Opus and 6 more always-on words, core6 stays unshipped; the haiku run in `evals/pending.mjs` can still overturn that.
+
 ## Head-to-head on general work (Claude Opus, 5 cells, 2 reps, 2026-12-19)
 
 Same method as above, on five non-coding cells in `evals/general.mjs`: a 120-word leadership summary of an incident review (facts, no invented numbers, no wrong cause), a sales figure from a CSV whose data notes define duplicates, refunds, test orders and pence, an answer from three conflicting sources, a customer reply bound by a policy, and tightening a padded doc section. Every grader also checks that no work-report text ("what I ran", "here is the summary") leaks into the deliverable. The crux arm gets the core plus the skill a crux user would load (research for the sources cell, unslop for the doc cell). Raw rows: `evals/subagent/results-2026-12-19-general.jsonl`.
