@@ -1,52 +1,240 @@
 // PreToolUse hook for Bash. Asks the user before a command that is hard to undo; allows everything else silently.
 // It never blocks outright and never fails the tool call: any error means "no opinion".
+//
+// How it reads a command: the text is split into simple commands (quote-aware), wrappers such as sudo, env,
+// xargs, `bash -c "..."`, eval and $( ) are opened up, and each rule looks at one command's words. Quoted
+// text stays a single argument, so `grep "rm -rf" .` or `git commit -m "drop table"` is data, not a command.
+// Coverage ideas from CC Safety Net's blocked-command list (see CREDITS.md); no code taken.
 import { readFileSync } from 'node:fs';
 
+const base = w => String(w ?? '').replace(/^.*\//, '');
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+const SQL_CLIENTS = /^(psql|mysql|mariadb|sqlite3|sqlcmd|duckdb|clickhouse(-client)?|cockroach|mongosh)$/;
+const DOWNLOAD_TO_SHELL = 'this runs a downloaded script without reading it first';
+
+// --- reading the command -------------------------------------------------------------------------------
+
+// Index of the ')' that closes a '(' opened just before i (skips single-quoted text).
+function closing(src, i) {
+  for (let depth = 1; i < src.length; i++) {
+    if (src[i] === "'") { const j = src.indexOf("'", i + 1); if (j < 0) break; i = j; }
+    else if (src[i] === '(') depth++;
+    else if (src[i] === ')' && --depth === 0) return i;
+  }
+  return src.length;
+}
+const tick = (src, i) => { const j = src.indexOf('`', i); return j < 0 ? src.length : j; };
+
+// Split shell text into simple commands [{ argv, op, heredoc }], op being the operator after the command
+// ('|' for a pipe). Code inside $( ), <( ) and backticks is collected in `nested` and checked too.
+function parse(src) {
+  const cmds = [], nested = [], heredocs = [];
+  let cur = { argv: [], op: ';', heredoc: '' }, tok = null, i = 0;
+  const word = s => { tok = (tok ?? '') + s; };
+  const endTok = () => { if (tok !== null) cur.argv.push(tok); tok = null; };
+  const endCmd = op => { endTok(); cur.op = op; if (cur.argv.length) cmds.push(cur); cur = { argv: [], op: ';', heredoc: '' }; };
+  const substitution = (start, backtick) => { // start = index of '$', '<', '>' or '`'; returns the closing index
+    const end = backtick ? tick(src, start + 1) : closing(src, start + 2);
+    nested.push(src.slice(start + (backtick ? 1 : 2), end));
+    return end;
+  };
+  while (i < src.length) {
+    const c = src[i], next = src[i + 1];
+    if (c === "'") {
+      const j = src.indexOf("'", i + 1), e = j < 0 ? src.length : j;
+      word(src.slice(i + 1, e)); i = e + 1;
+    } else if (c === '"') {
+      let j = i + 1, s = '';
+      while (j < src.length && src[j] !== '"') {
+        if (src[j] === '\\' && '$`"\\\n'.includes(src[j + 1])) { s += src[j + 1]; j += 2; }
+        else if ((src[j] === '$' && src[j + 1] === '(') || src[j] === '`') { const e = substitution(j, src[j] === '`'); s += src.slice(j, e + 1); j = e + 1; }
+        else s += src[j++];
+      }
+      word(s); i = j + 1;
+    } else if (c === '\\') {
+      if (next !== '\n') word(next ?? '');
+      i += 2;
+    } else if ('$<>'.includes(c) && next === '(') {
+      const e = substitution(i, false); word(src.slice(i, e + 1)); i = e + 1;
+    } else if (c === '`') {
+      const e = substitution(i, true); word(src.slice(i, e + 1)); i = e + 1;
+    } else if (c === '#' && tok === null) {
+      const j = src.indexOf('\n', i); i = j < 0 ? src.length : j;
+    } else if (c === '\n') {
+      endCmd(';'); i++;
+      for (const h of heredocs.splice(0)) { // the lines after a <<WORD line are its body, up to WORD
+        while (i < src.length) {
+          const j = src.indexOf('\n', i), e = j < 0 ? src.length : j, line = src.slice(i, e);
+          i = e + 1;
+          if (line.trim() === h.delim) break;
+          h.cmd.heredoc += line + '\n';
+        }
+      }
+    } else if (c === ' ' || c === '\t' || c === '\r') {
+      endTok(); i++;
+    } else if (c === '<' && next === '<' && src[i + 2] !== '<') {
+      endTok(); i += 2;
+      if (src[i] === '-') i++;
+      while (src[i] === ' ' || src[i] === '\t') i++;
+      const m = /^(['"]?)([\w.-]+)\1/.exec(src.slice(i));
+      if (m) { heredocs.push({ delim: m[2], cmd: cur }); i += m[0].length; }
+    } else if (c === '&' && (next === '>' || /[<>]$/.test(tok ?? ''))) {
+      word(c); i++; // &> and 2>&1 are redirects, not operators
+    } else if ('|&;()'.includes(c)) {
+      const op = ['&&', '||', '|&', ';;'].includes(c + next) ? c + next : c;
+      endCmd(op === '|&' ? '|' : op); i += op.length;
+    } else if ((c === '{' || c === '}') && tok === null && /^[\s;]?$/.test(next ?? '')) {
+      endCmd(';'); i++;
+    } else {
+      word(c); i++;
+    }
+  }
+  endCmd(';');
+  return { cmds, nested };
+}
+
+// Wrappers that run the rest of their arguments as a command, with the short flags that take a value.
+const WRAPPERS = { sudo: 'ugpChDRT', doas: 'uC', env: 'uCS', nice: 'n', ionice: 'cnp', timeout: 'sk', xargs: 'IinPLsdEa', nohup: '', time: '', exec: 'a', command: '', stdbuf: 'ioe' };
+function unwrap(argv) {
+  let a = argv, xargs = false;
+  for (let n = 0; n < 10 && a.length; n++) {
+    while (a.length && /^[A-Za-z_]\w*=/.test(a[0])) a = a.slice(1); // VAR=value cmd
+    const w = base(a[0]), takes = WRAPPERS[w];
+    if (takes === undefined) break;
+    if (w === 'xargs') xargs = true;
+    let i = 1;
+    while (i < a.length && a[i].startsWith('-')) {
+      if (a[i] === '--') { i++; break; }
+      i += a[i].length === 2 && takes.includes(a[i][1]) ? 2 : 1;
+    }
+    if (w === 'timeout') i++; // the duration
+    a = a.slice(i);
+  }
+  return { argv: a, xargs };
+}
+
+// The script a shell runs from `-c`, or null.
+function shellArg(argv) {
+  for (let i = 1; i < argv.length; i++) {
+    const t = argv[i];
+    if (t === '-o' || t === '+o') { i++; continue; }
+    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(t)) return argv[i + 1] ?? '';
+    if (!/^[-+]/.test(t)) return null; // a script file
+  }
+  return null;
+}
+
+// True when a shell or interpreter would read its program from stdin (`... | sh`, `... | python3 -`).
+function runsStdin(argv) {
+  const name = base(argv[0]).replace(/[\d.]+$/, '');
+  if (!SHELLS.has(name) && !['python', 'perl', 'ruby', 'node'].includes(name)) return false;
+  const inline = SHELLS.has(name) ? /^-[a-zA-Z]*c/ : /^-[a-zA-Z]*[cmeEp]|^--(eval|print)/;
+  for (const t of argv.slice(1)) {
+    if (t === '-' || t === '--') return true;
+    if (inline.test(t) || !t.startsWith('-')) return false; // inline code or a script file
+  }
+  return true;
+}
+
+// --- rules ---------------------------------------------------------------------------------------------
+
+const has = (words, ...flags) => words.some(t => flags.includes(t) || flags.some(f => f.endsWith('=') && t.startsWith(f)));
+const short = (words, ch) => words.some(t => /^-[a-zA-Z]+$/.test(t) && t.includes(ch)); // -f inside a cluster such as -fd
+const dryRun = words => has(words, '--dry-run', '--no-act') || short(words, 'n');
+
+// Global options that take a value, so `git -C dir push` or `kubectl -n prod delete` finds the subcommand.
+const GLOBAL = { git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace'], docker: ['-H', '--host', '--context', '-c', '--config', '-l', '--log-level'], kubectl: ['-n', '--namespace', '--context', '--kubeconfig', '--cluster', '--user', '-s', '--server'] };
+function context(argv, xargs) {
+  const name = base(argv[0]), args = argv.slice(1), valued = GLOBAL[name] ?? [];
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) i += valued.includes(args[i]) ? 2 : 1;
+  return { name, args, sub: args[i], rest: args.slice(i + 1), xargs };
+}
+const git = (c, sub) => c.name === 'git' && c.sub === sub;
+
+// rm with a recursive flag whose target is a root, a top-level system folder, the home folder, the current
+// folder, a bare glob, .git, or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty);
+// or a recursive rm fed by xargs, whose targets are not known until it runs.
+const BARE_VAR = /^\$\{?\w+\}?\/?\*?$/;
+const BROAD = new Set(['/', '/*', '~', '~/', '~/*', '$HOME', '$HOME/', '$HOME/*', '*', '.', './', './*', '..', '../', '.git', '.git/', './.git', '$(pwd)', '$(pwd)/']);
+function dangerousRm(c) {
+  if (c.name !== 'rm' || !(c.args.some(t => /^-[a-zA-Z]*[rR]/.test(t)) || has(c.args, '--recursive'))) return false;
+  if (c.xargs) return true;
+  return c.args.some(t => BROAD.has(t) || BARE_VAR.test(t) || /^\/[^/*]+\/?$/.test(t));
+}
+
+// git checkout/restore/switch forms that overwrite uncommitted changes in the working tree.
+function discards(c) {
+  if (c.name !== 'git') return false;
+  const r = c.rest, dash = r.indexOf('--');
+  if (c.sub === 'checkout') return has(r, '-f', '--force', '.') || (dash >= 0 && dash < r.length - 1);
+  if (c.sub === 'restore') return !(has(r, '--staged') || short(r, 'S')) || has(r, '--worktree') || short(r, 'W');
+  if (c.sub === 'switch') return has(r, '-f', '--force', '--discard-changes');
+  return false;
+}
+
+const worldWritable = t => /^[0-7]{1,2}[0-7][2367]$/.test(t) || /(^|,)[ugoa]*[ao][ugoa]*[+=][rwxXst]*w/.test(t);
+
 const RULES = [
-  [/\bgit\s+push\b[^\n;&|]*(--force\b|--force-with-lease\b|\s-f\b|\s\+\S)/, 'a force push rewrites shared history'],
-  [/\bgit\s+reset\s+--hard\b/, 'git reset --hard throws away uncommitted work'],
-  [/\bgit\s+clean\b[^\n;&|]*\s-[a-z]*f/, 'git clean -f deletes untracked files for good'],
-  [/\bgit\s+(checkout|restore)\s+(--\s+)?\.(\s|$)/, 'this discards every uncommitted change in the tree'],
-  [/\bgit\s+branch\s+-D\b/, 'git branch -D deletes a branch even if it is unmerged'],
-  [/\bgit\s+push\b[^\n;&|]*(\s--delete\b|\s-d\b|\s:\S)/, 'this deletes a branch or tag on the remote'],
-  [/\bgit\s+stash\s+clear\b/, 'git stash clear drops every stash for good'],
-  [cmd => dangerousRm(cmd), 'recursive delete of a root, home or whole working folder'],
-  [/\b(drop|truncate)\s+(table|database|schema)\b/i, 'this destroys data'],
-  [/\b(mkfs(\.\w+)?|dd\s+[^\n;&|]*of=\/dev\/)/, 'this writes to a disk device'],
-  [/\bchmod\s+-R\s+[0-7]*7[0-7]*\s+\//, 'recursive world-writable permissions on a system path'],
+  [c => git(c, 'push') && (has(c.rest, '--force', '--force-with-lease', '--force-with-lease=') || short(c.rest, 'f') || c.rest.some(t => t.startsWith('+'))), 'a force push rewrites shared history'],
+  [c => git(c, 'push') && has(c.rest, '--mirror'), 'git push --mirror overwrites and deletes refs on the remote'],
+  [c => git(c, 'push') && (has(c.rest, '--delete', '-d', '--prune') || c.rest.some(t => /^:./.test(t))), 'this deletes a branch or tag on the remote'],
+  [c => git(c, 'reset') && has(c.rest, '--hard'), 'git reset --hard throws away uncommitted work'],
+  [c => git(c, 'clean') && (has(c.rest, '--force') || short(c.rest, 'f')) && !dryRun(c.rest), 'git clean -f deletes untracked files for good'],
+  [discards, 'this overwrites uncommitted changes in the working tree'],
+  [c => git(c, 'branch') && (has(c.rest, '-D') || (has(c.rest, '-d', '--delete') && has(c.rest, '-f', '--force'))), 'git branch -D deletes a branch even if it is unmerged'],
+  [c => git(c, 'stash') && ['clear', 'drop'].includes(c.rest[0]), 'this drops stashed work for good'],
+  [c => git(c, 'tag') && has(c.rest, '-d', '--delete'), 'git tag -d deletes a tag'],
+  [c => git(c, 'reflog') && ['expire', 'delete'].includes(c.rest[0]), 'this removes the reflog entries that recover lost commits'],
+  [c => git(c, 'worktree') && c.rest[0] === 'remove' && (has(c.rest, '--force') || short(c.rest, 'f')), 'git worktree remove --force deletes uncommitted work in that worktree'],
+  [dangerousRm, 'recursive delete of a root, system, home or whole working folder, of .git, or of paths read from input'],
+  [c => c.name === 'find' && (has(c.args, '-delete') || c.args.some((t, i) => /^-(exec|execdir|ok|okdir)$/.test(t) && base(c.args[i + 1]) === 'rm')), 'find deletes every file it matches'],
+  [c => c.name === 'rsync' && c.args.some(t => /^--del(ete)?(\b|$)/.test(t) || t === '--remove-source-files') && !dryRun(c.args), 'rsync --delete removes files at the destination'],
+  [c => c.name === 'shred', 'shred destroys file contents for good'],
+  [c => c.name === 'wipefs' && (has(c.args, '--all', '--offset') || short(c.args, 'a') || short(c.args, 'o')) && !dryRun(c.args), 'wipefs erases filesystem signatures'],
+  [c => /^mkfs(\.\w+)?$/.test(c.name) || (c.name === 'dd' && c.args.some(t => /^of=\/dev\/(?!(null|zero|stdout|stderr|tty)$|fd\/)/.test(t))), 'this writes to a disk device'],
+  [c => c.name === 'chmod' && (has(c.args, '--recursive') || short(c.args, 'R')) && c.args.some(worldWritable) && c.args.some(t => t.startsWith('/') && !t.startsWith('/tmp/')), 'recursive world-writable permissions on a system path'],
+  [c => (c.name === 'docker' && ((c.sub === 'system' && c.rest[0] === 'prune') || (c.sub === 'volume' && ['rm', 'prune'].includes(c.rest[0])) || (c.sub === 'compose' && c.rest.includes('down') && has(c.rest, '-v', '--volumes'))))
+    || (c.name === 'docker-compose' && c.sub === 'down' && has(c.rest, '-v', '--volumes')), 'this deletes Docker volumes or other Docker data'],
+  [c => c.name === 'kubectl' && c.sub === 'delete' && (c.rest.some(t => /^(ns|namespaces?)(\/|$)/.test(t)) || has(c.rest, '--all', '--all-namespaces', '-A')), 'this deletes a whole namespace or every matching resource'],
+  [c => /^(terraform|tofu|terragrunt)$/.test(c.name) && (c.sub === 'destroy' || (c.sub === 'apply' && has(c.rest, '-destroy', '--destroy'))), 'terraform destroy tears down real infrastructure'],
 ];
 
-// rm with a recursive flag whose target is a root, the home folder, a bare glob, the current folder,
-// or a bare variable (rm -rf "$DIR"/ becomes rm -rf / when DIR is empty).
-const BARE_VAR = /^\$\{?\w+\}?\/?\*?$/;
-const BROAD = new Set(['/', '/*', '~', '~/', '~/*', '$HOME', '$HOME/', '$HOME/*', '*', '.', './', './*', '..']);
-function dangerousRm(cmd) {
-  for (const seg of cmd.split(/&&|\|\||;|\|/)) {
-    const t = seg.trim().split(/\s+/);
-    const i = t.findIndex(x => x === 'rm' || x.endsWith('/rm'));
-    if (i < 0 || (i > 0 && t[i - 1] !== 'sudo')) continue;
-    const args = t.slice(i + 1);
-    const recursive = args.some(a => /^-[a-zA-Z]*[rR]/.test(a) || a === '--recursive');
-    const target = a => a.replace(/["']/g, '');
-    if (recursive && args.some(a => !a.startsWith('-') && (BROAD.has(target(a)) || BARE_VAR.test(target(a))))) return true;
+// The reason to ask about this shell text, or null.
+function check(src, depth = 0) {
+  if (depth > 4) return null;
+  const { cmds, nested } = parse(src);
+  for (let k = 0; k < cmds.length; k++) {
+    const { argv, xargs } = unwrap(cmds[k].argv);
+    if (!argv.length) continue;
+    const name = base(argv[0]);
+    if (SHELLS.has(name) || ['eval', 'source', '.'].includes(name)) {
+      if (argv.slice(1).some(t => /([$<]\(|`)\s*(curl|wget)\b/.test(t))) return DOWNLOAD_TO_SHELL;
+      const code = name === 'eval' ? argv.slice(1).join(' ') : SHELLS.has(name) ? shellArg(argv) ?? (runsStdin(argv) ? cmds[k].heredoc : '') : '';
+      const why = code && check(code, depth + 1);
+      if (why) return why;
+    }
+    if (cmds[k].op === '|' && (name === 'curl' || name === 'wget') && cmds[k + 1] && runsStdin(unwrap(cmds[k + 1].argv).argv)) return DOWNLOAD_TO_SHELL;
+    const c = context(argv, xargs);
+    for (const [test, why] of RULES) if (test(c)) return why;
   }
-  return false;
+  // SQL is checked on the raw text (it may sit in -c, a heredoc or a pipe), but only when a SQL client runs.
+  if (cmds.some(c => SQL_CLIENTS.test(base(unwrap(c.argv).argv[0]))) && /\b(drop|truncate)\s+(table|database|schema)\b/i.test(src)) return 'this destroys data';
+  for (const code of nested) { const why = check(code, depth + 1); if (why) return why; }
+  return null;
 }
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8'));
-  const cmd = String(input?.tool_input?.command ?? '');
-  for (const [re, why] of RULES) {
-    if (typeof re === 'function' ? re(cmd) : re.test(cmd)) {
-      process.stdout.write(JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'ask',
-          permissionDecisionReason: `crux guard: ${why}. Confirm only if the user asked for it.`,
-        },
-      }));
-      break;
-    }
+  const why = check(String(input?.tool_input?.command ?? ''));
+  if (why) {
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'ask',
+        permissionDecisionReason: `crux guard: ${why}. Confirm only if the user asked for it.`,
+      },
+    }));
   }
 } catch { /* no opinion */ }
 process.exit(0);
