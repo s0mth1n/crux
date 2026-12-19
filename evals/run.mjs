@@ -107,6 +107,7 @@ async function one(arm, taskId, rep) {
   let meta = {};
   if (harness === 'claude') { for (const line of r.so.split('\n')) { try { const o = JSON.parse(line); if (o.type === 'result') meta = o; } catch { /* skip */ } } }
   else { try { meta = JSON.parse(r.so); } catch { /* keep raw */ } }
+  if (process.env.CRUX_EVAL_STREAMS) { mkdirSync(process.env.CRUX_EVAL_STREAMS, { recursive: true }); writeFileSync(join(process.env.CRUX_EVAL_STREAMS, `${harness}-${arm.replace(/\W/g, '_')}-${taskId}-${rep}.jsonl`), r.so); }
   const names = mode === 'skills' && arm !== 'none' ? readdirSync(skillsSrc(arm)) : [];
   const used = mode === 'skills' ? skillsUsed(r, names) : undefined;
   // A run that exits non-zero having used no tokens never reached the model (expired login, bad flag). It is not a score of 0.
