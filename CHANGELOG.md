@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- README: says crux helps on general work too (research, writing, data analysis, docs) with the Opus head-to-head numbers and their caveat, and adds two tool-cost tips (change tools between sessions, judge a tool unused over several sessions; idea from TokenEconomizer, see CREDITS.md).
 - Loop hook: counts repeats by error signature (first error line, numbers, hex ids and paths normalized) instead of command plus error, so retrying with a changed flag or file still triggers the nudge on the third identical error.
 - evals: five general cells (`gen-summary`, `gen-data`, `gen-sources`, `gen-reply`, `gen-tighten`) with deterministic graders and a leak check for report text in deliverables; the subagent bench takes `--cells`, `--arms`, `--reps` and reports tokens per run. Results in docs/EVIDENCE.md.
 - Skills: short additions from reference packs (ideas only; see CREDITS.md) to debug, review, tdd, verify, ci, skill, unslop, handoff, research, delegate, spec, design and migrate, about 450 words across on-demand bodies; the core is unchanged.
