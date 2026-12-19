@@ -1,6 +1,6 @@
 ---
 name: crux-verify
-description: "Check by running it whether a claim about code is true, before and after, with a verdict. Use for did the fix work, is it faster, is it true that."
+description: "Run code to settle whether a claim about it is true, old state against new. Use for: is that true, check it, did the fix work, is it faster."
 ---
 
 # crux-verify
