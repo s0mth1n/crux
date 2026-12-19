@@ -5,6 +5,8 @@ description: "Find the root cause of a non-obvious bug: flaky or intermittent fa
 
 # debug
 
+This skill runs its checks at every step on purpose; here that replaces the general habit of running checks once after the last edit.
+
 1. **Build the loop before theorising.** Get one command that fails on this bug: a failing test, a script over a saved input, a fixture diff, a replayed request, a harness around one function, a loop of random inputs, or a bisection over commits. Run it and see it fail. Then make it faster, make it assert the actual symptom, and make it deterministic (pin time, seed randomness). If no loop is possible, say so, list what you tried, and ask for the missing access or artifact.
 2. **Intermittent bugs:** raise the failure rate (repeat 100 times, add load, narrow the timing window) until it is reliable.
 3. **Read the whole error and trace.** Check what changed lately: diff, dependencies, config, environment.

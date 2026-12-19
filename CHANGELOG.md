@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- `tdd`, `plan` and `debug` now say that their step-by-step checks replace the core's "run the checks once after the last edit" habit, so the always-on core and those skills no longer contradict each other. Skill bodies load only when used, so this adds nothing to every session.
+
 ## 0.5.1
 
 - Skills: a full text review fixed 16 skills that could lose work or stall. `pr` keeps uncommitted work, `conflicts` no longer wipes a half-done resolution, `guard` treats a request that names the action and target as the go-ahead (force pushes and shared branches still ask), `review` orders findings by severity, `security` covers requests to user-supplied URLs and new dependencies.

@@ -5,6 +5,8 @@ description: "Turn a multi-step request into a short checked plan and carry it o
 
 # plan
 
+This skill runs its checks at every step on purpose; here that replaces the general habit of running checks once after the last edit.
+
 Plan only as much as the work needs. A change that fits in one step needs no plan.
 
 ## Plan
