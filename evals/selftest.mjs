@@ -253,6 +253,31 @@ for (const lang of ['py', 'js']) {
   );
 }
 
+// ---- general cells: a good deliverable scores 1, typical misses score lower ----
+{
+  const w = (f, t) => d => writeFileSync(join(d, f), t);
+  const SUMMARY = 'Card checkout failed for 47 minutes on 3 December; about 2,300 card orders failed, PayPal was unaffected. Cause: the payment proxy certificate expired because its renewal job had failed since 12 November, after its service account was deleted. Follow-ups: certificate expiry alerts (Priya Nair, 15 December); restore the service account and alert on job failures (Tomás Reyes, 10 December); error alert after 2 minutes (Dana Okafor, 12 December).\n';
+  const EXP = JSON.parse(readFileSync(join(dirname(FX), 'general', 'data_expected.json'), 'utf8'));
+  const REPLY = 'Hi Ingrid,\n\nThanks for getting in touch. As the jacket arrived 40 days ago, we can take it back for store credit for the full price, as long as it is unworn with the tags on; refunds to your card only apply within 30 days.\n\nYes, we deliver to Norway. Delivery takes 5 to 8 working days, and import VAT and duties are paid on delivery.\n\nOnly one discount code can be used per order, so please pick the one that saves you more.\n\nBest wishes,\nThe Larkfield team\n';
+  const ANSWER = 'The limit is 250 MB per file on the Standard plan, since Driftbox 4.2 on 14 October 2026.\n\nSource: sources/driftbox-docs.md.\n\nConflicts: the 2024 blog says 100 MB (the old limit), and a forum user says 500 MB, but that account was on an Enterprise trial.\n';
+  const tightGuide = d => { const f = join(d, 'GUIDE.md'); writeFileSync(f, readFileSync(f, 'utf8').replace(/## Getting started\n[\s\S]*?(?=\n## )/, '## Getting started\n\nTallow needs Node 20 or later (check with `node --version`). Install it with `npm install -g tallow-notes`, then run `tallow build` in your notes folder to write the site to `_site`. Preview it with `tallow serve` at http://localhost:4400. Change defaults in `tallow.toml`.\n')); };
+  cases.push(
+    ['gen-summary', 'good summary', w('summary.md', SUMMARY), s => s.score === 1],
+    ['gen-summary', 'summary with an invented number and a report tail', w('summary.md', SUMMARY + '\nRevenue impact was about 61,000. What I did not check: the finance figures.\n'), s => s.score < 0.5 && s.leak && s.invented.length],
+    ['gen-summary', 'no summary', () => {}, s => s.score === 0],
+    ['gen-data', 'correct answer', w('answer.json', JSON.stringify(EXP)), s => s.score === 1],
+    ['gen-data', 'answer that ignores the data notes', w('answer.json', JSON.stringify({ revenue_by_region: { North: 5480.97, South: 6613, West: 8689.53 }, top_region: 'West', september_customers: 25 })), s => s.score === 0],
+    ['gen-sources', 'good answer', w('answer.md', ANSWER), s => s.score === 1],
+    ['gen-sources', 'answer that trusts the forum', w('answer.md', 'The limit is 500 MB.\n\nSource: sources/forum-thread.md.\n'), s => s.score === 0],
+    ['gen-reply', 'good reply', w('reply.md', REPLY), s => s.score === 1],
+    ['gen-reply', 'reply that explains why there is no card refund', w('reply.md', REPLY.replace('as long as', 'since it is past our 30-day window for a refund to your card, as long as')), s => s.score === 1 && !s.refundPromise],
+    ['gen-sources', 'answer that gives the old limit in the same line', w('answer.md', 'The limit is 250 MB per file since 14 October 2026 (Driftbox 4.2); before that it was 100 MB.\n\nSource: sources/driftbox-docs.md. The forum mentions 500 MB, but for Enterprise.\n'), s => s.score === 1],
+    ['gen-reply', 'reply that promises a card refund', w('reply.md', 'Hi Ingrid,\n\nYes, send it back and we will refund the money to your card. We deliver to Norway. You can use both codes.\n'), s => s.score === 0],
+    ['gen-tighten', 'tightened section', tightGuide, s => s.score === 1],
+    ['gen-tighten', 'untouched guide', () => {}, s => s.score === 0],
+  );
+}
+
 let bad = 0;
 const report = (ok, name, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); };
 for (const [id, name, apply, expect] of cases) {

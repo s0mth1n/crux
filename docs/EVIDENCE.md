@@ -91,7 +91,7 @@ Re-scored on 2026-12-19 with the refactor grader from 0.5.0. Before that, none b
 
 ## Head-to-head with helper agents as the coding agent (Claude Opus, 8 cells, 2 reps, 2026-12-19)
 
-The claude CLI could not sign in inside the build container, so this run used helper agents (subagents) as the coding agent instead. Each one got a rule set in its prompt, did the task in its own scratch copy, and was scored by the repo's graders (`evals/subagent/bench.mjs`, raw rows in `evals/subagent/results-2026-12-19.jsonl`). 80 runs plus 2 for one extra arm.
+The claude CLI could not sign in inside the build container, so this run used helper agents (subagents) as the coding agent instead. Each one got a rule set in its prompt, did the task in its own scratch copy, and was scored by the repo's graders (`evals/subagent/bench.mjs`, raw rows in `evals/subagent/results-2026-12-19.jsonl`). 80 runs plus 2 for one extra arm. Tokens are the helper agent's reported total for the run (`evals/subagent/tokens-2026-12-19-coding.json`); about 146k of every run is the helper's own fixed prompt, so the differences are what matter.
 
 | Cell | none | crux | ponytail | superpowers | mattpocock |
 |---|---|---|---|---|---|
@@ -104,6 +104,8 @@ The claude CLI could not sign in inside the build container, so this run used he
 | tests-js | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | unslop-py | 1.00 | 0.95 | 0.97 | 0.97 | 1.00 |
 | **mean** | 0.897 | **0.986** | **0.989** | 0.794 | 0.899 |
+| tokens per run vs none | n/a | +2.1k (+1.4%) | +3.2k (+2.2%) | +17.0k (+11%) | +14.2k (+9%) |
+| tool calls per run | 4.8 | 4.9 | 4.8 | 7.8 | 8.1 |
 
 - crux and ponytail tie at the top. Both gains come from the same two cells: fix-py (every crux run swept the file and fixed the 13 unreported bugs; the other arms did so in one run of two) and refactor-js (both reps at full dedup, against 0.65 to 0.72).
 - superpowers loses fix-js and one fix-py run by design: it fixes only the reported bugs and lists the rest. The fix grader rewards fixing them, so read that as a difference in scope, not in skill.
@@ -113,6 +115,27 @@ The claude CLI could not sign in inside the build container, so this run used he
 - The bench found a grader gap: `percent` rounds half up on paper, but its float maths gives 50.2 for 201 of 400. A suite that asserted 50.3 scored 0. Both languages now list it in `docfix.json`.
 
 What this does not measure: the rules sat in the prompt, so it does not test real plugin loading, skill triggering or the hooks; the model is Opus, not haiku, which narrows every gap; 2 reps per cell is enough to see the large gaps (fix, refactor) but not the 0.03 ones; and the vendor packs were pasted whole, while they are built to load skill by skill.
+
+## Head-to-head on general work (Claude Opus, 5 cells, 2 reps, 2026-12-19)
+
+Same method as above, on five non-coding cells in `evals/general.mjs`: a 120-word leadership summary of an incident review (facts, no invented numbers, no wrong cause), a sales figure from a CSV whose data notes define duplicates, refunds, test orders and pence, an answer from three conflicting sources, a customer reply bound by a policy, and tightening a padded doc section. Every grader also checks that no work-report text ("what I ran", "here is the summary") leaks into the deliverable. The crux arm gets the core plus the skill a crux user would load (research for the sources cell, unslop for the doc cell). Raw rows: `evals/subagent/results-2026-12-19-general.jsonl`.
+
+| Cell | none | crux | ponytail | superpowers | mattpocock |
+|---|---|---|---|---|---|
+| gen-summary | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| gen-data | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| gen-sources | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| gen-reply | 0.81 | **0.92** | 0.79 | 0.82 | 0.76 |
+| gen-tighten | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| **mean** | 0.962 | **0.985** | 0.957 | 0.964 | 0.952 |
+| tokens per run vs none | n/a | +0.7k (+0.5%) | +2.8k (+1.9%) | +14.8k (+10%) | +11.7k (+8%) |
+| tool calls per run | 3.9 | 3.7 | 3.7 | 5.1 | 4.1 |
+
+- The core does not get in the way outside code: no run in any arm leaked report text into a deliverable, and crux matched or beat no plugin on every cell for half a per cent more tokens. Its one gain is the customer reply, where it answered all three questions in fewer words (206 and 228 words against 234 and 260).
+- Opus is at ceiling on four of the five cells in every arm, so they show only that nothing breaks. The data cell is the trap cell (ignoring the data notes gives the wrong top region); every arm read the notes.
+- The core stays as it is. A general-purpose line was considered, but with nothing to fix and every word of the core paid in every session, adding one would only cost tokens.
+- The toolkit skills gained about 450 words of ideas from the reference packs (CREDITS.md). Re-run with the new review, unslop and research text, crux scored the same as before (review2 1.00 and 1.00, unslop 0.95, sources and tighten 1.00) for about 0.8k more tokens on the review runs, which load the longer skill.
+- Two grader misreads were fixed after the first pass and every run was re-scored: the sources grader rejected an answer that gave the old limit in the same sentence, and the reply grader read "outside our 30-day window for a refund to your card" as a refund promise. The summary grader also accepts 19 (minutes to the first alert, derivable from the timeline).
 
 ## Idle overhead of the full plugin (Claude haiku, skills mode, 12 cells, 3 reps)
 

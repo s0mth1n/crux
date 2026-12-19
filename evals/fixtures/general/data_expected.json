@@ -1,0 +1,9 @@
+{
+ "revenue_by_region": {
+  "North": 4124.3,
+  "South": 4792.09,
+  "West": 3789.47
+ },
+ "top_region": "South",
+ "september_customers": 20
+}
