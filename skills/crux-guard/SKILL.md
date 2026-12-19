@@ -1,6 +1,6 @@
 ---
 name: crux-guard
-description: "Safety rules before destructive or shared-state commands: force push, hard reset, deleting branches or data, publishing. Use when asked to be careful."
+description: "Use before destructive or shared-state commands: hard reset, discarding uncommitted work, deleting branches, files or data, force push, publishing."
 ---
 
 # crux-guard
