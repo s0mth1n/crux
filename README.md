@@ -1,5 +1,7 @@
 # crux
 
+[![check](https://github.com/s0mth1n/crux/actions/workflows/check.yml/badge.svg)](https://github.com/s0mth1n/crux/actions/workflows/check.yml)
+
 crux makes a coding agent do the boring parts properly. When it fixes a bug it checks the rest of the file for the same kind of bug, its tests take expected values from the docs instead of from whatever the code happens to return, it keeps diffs small, and it ends with a plain report of what it changed, what it ran and what it skipped. On top of that you get 22 on-demand skills for everyday jobs (review, debugging, CI, conflicts, PRs, handoffs and more), and in Claude Code a few hooks that ask before destructive commands and stop the agent retrying the same failing command. Every rule had to score at least as well as no rules on the same tasks before it shipped; [docs/EVIDENCE.md](docs/EVIDENCE.md) has the numbers, including the unflattering ones.
 
 ## Install
@@ -86,6 +88,7 @@ All three run as `node <script>` with no shell, so they work the same on Linux, 
 
 ## When something goes wrong
 
+- **Run the doctor.** `node ~/.claude/plugins/cache/s0mth1n-plugins/crux/*/scripts/doctor.mjs` (or `node scripts/doctor.mjs` in a checkout) checks Node, the Claude Code version, that crux is installed and enabled, duplicate skill copies in `~/.claude/skills`, the `CRUX_CORE` switch and both hooks, and prints a fix for anything wrong. It reads only and changes nothing.
 - **A skill didn't fire.** Small models skip skills a lot (haiku fired about half of them from natural prompts), and in the last trigger measurement Sonnet missed `crux:guard` every time and `crux:verify` half the time. Type the slash command; that always works.
 - **You want the core off.** Set `CRUX_CORE=0` as above. The skills and the other hooks stay.
 - **You want it all gone.** Run `/plugin` and uninstall crux from the Installed tab, or from your shell run `claude plugin uninstall crux@s0mth1n-plugins`. `claude plugin disable crux@s0mth1n-plugins` turns it off without removing it.
