@@ -30,6 +30,8 @@ core5 is the shipped text. Confirmations of core5:
 
 Per cell for the full plugin: fix-py 0.79 to 0.96, fix-js 0.88 to 1.00, review-py 0.98 to 1.00; unslop-py 0.86 to 0.83 (within spread), tests-js 0.98 to 0.97; the other cells are at ceiling for both. The JavaScript test-writing regression of the first core (0.75 pooled) did not recur. Dollar cost is up about a quarter because output tokens are about 40% higher (more tests and sweeps), which the score gain on fix tasks is meant to pay for; ceiling cells just pay it. Because the Claude result now clears the gate, the session hook is on by default (`CRUX_CORE=0` turns it off).
 
+Loop nudge hook (added after TokenEconomizer's failure-loop guard): with it installed, 36 more full-plugin runs on haiku scored 0.964 against 0.969 for the 72 runs without it, tokens within noise. It never fired in those 36 runs, because these tasks do not loop, so its benefit is **not measured**; only that it does no harm when idle, that its 6 unit tests pass, and that it reached the model in a live test.
+
 The sections below this one describe the earlier core and are kept for the record.
 
 ## The first 0.4 core (110 words, superseded by the text above)
