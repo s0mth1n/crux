@@ -4,6 +4,8 @@ All numbers come from `evals/results/*.jsonl` (raw rows kept; `node evals/report
 
 Models: Claude Code with haiku (main) and Sonnet (check); Antigravity `agy` default model. agy runs used the maintainer's real home (their own plugin and rule were active in every arm, so arms compare fairly, absolute scores do not compare with other setups).
 
+Skill names before 0.5.0 carried a `crux-` prefix (`crux-review` is now `review`); the results below keep the names the runs used.
+
 ## Gate
 
 A rule or skill ships only if it is at least as good as no rules in every cell, with tokens justified by a real gain. Toolkit skills also need a distinct job, portable text and a trigger test.
