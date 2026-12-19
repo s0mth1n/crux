@@ -71,7 +71,7 @@ You can add context after the slash command, for example `/crux:design the cache
 ## Hooks (Claude Code only)
 
 - **Session start:** loads the core (about 160 words, roughly 220 tokens) into every session. On by default. To turn it off, set `CRUX_CORE=0`, for example `{"env": {"CRUX_CORE": "0"}}` in your Claude settings.
-- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables, infrastructure teardown and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
+- **Guard:** before a shell command that is hard to undo (force pushes, hard resets, discarded changes, recursive deletes, dropped tables or databases, infrastructure and cloud teardown, package unpublishes and the like) it asks you to confirm, including when the command is wrapped in `sudo`, `xargs` or `bash -c`. It asks; it never blocks, and it costs nothing unless it fires.
 - **Loop nudge:** when the same shell command fails with the same error three times, it adds one note telling the agent to stop and change approach. Rule-based, no model calls, nothing blocked.
 
 `node scripts/test-hooks.mjs` tests all three. In Antigravity, `rules/crux.md` carries the same core text as an always-on rule; it passes `agy plugin validate --strict` but has not been run in a live agy session.
