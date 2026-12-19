@@ -2,6 +2,6 @@
   "name": "s0mth1n-plugins",
   "owner": { "name": "s0mth1n" },
   "plugins": [
-    { "name": "crux", "source": "./", "description": "Short combined skill set for lean, verified engineering: fixes, tests, reviews, refactors." }
+    { "name": "crux", "source": "./", "description": "A small always-on core method for lean, verified coding (smallest complete change, sweep for sibling bugs, doc-derived tests, a plain report of what was run), 22 on-demand engineering skills, and Claude Code hooks that ask before destructive commands and break retry loops." }
   ]
 }
